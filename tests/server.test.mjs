@@ -155,6 +155,17 @@ test('model loading is reported as one rising share of all its parts', async () 
   assert.deepEqual(seen, [20, 40, 65, 90, 100])
 })
 
+test('the memory a model takes is read from the engine and the graphics card', async () => {
+  const { modelMemory, cardMemory } = await load('engine.mjs')
+  assert.equal(modelMemory('[I] Diffusion model weights: 4000.50 MiB --- a.cpp:1\n[I] Conditioner model weights: 5000.00 MiB\n[I] VAE weights: 999.50 MiB\n'), 10000 * 1048576)
+  assert.equal(modelMemory('nothing here'), 0)
+  assert.equal(cardMemory('12282\r\n'), 12282 * 1048576)
+  assert.equal(cardMemory('24564\n24564\n'), 24564 * 1048576)
+  assert.equal(cardMemory('12282\n24564\n'), null)
+  assert.equal(cardMemory('[N/A]\n'), null)
+  assert.equal(cardMemory(''), null)
+})
+
 test('several pictures download as one zip that opens', async () => {
   const gallery = await load('gallery.mjs'), { sendZip } = await load('zip.mjs')
   const first = gallery.saveImage(Buffer.from('first picture'), { seed: 21 }), second = gallery.saveImage(Buffer.from('second'), { seed: 22 })

@@ -55,7 +55,7 @@ const describeFolder = () => {
 export const snapshot = () => ({
   settings, models, notice, pictures: describeFolder(), now: Date.now(),
   computer: { name: machine.gpuName, engine: engine.activeEngine || machine.preferredEngine || null },
-  loaded: engine.loadedModel(), job: current(), queue: queue.map(describe),
+  loaded: engine.loadedModel(), memory: engine.loadedMemory(), job: current(), queue: queue.map(describe),
   loading: active?.kind === 'load' ? { modelId: active.model.id, part: active.part ?? 0 } : null, download: downloadState(),
 })
 

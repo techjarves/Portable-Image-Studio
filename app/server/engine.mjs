@@ -1,8 +1,9 @@
 // Runs the image engine as a private child process and talks to its job API.
-import { spawn, execFileSync } from 'node:child_process'
+import { spawn, execFile, execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
+import os from 'node:os'
 import path from 'node:path'
 import { OS, RUNTIME } from './paths.mjs'
 import * as machine from './machine.mjs'
@@ -16,6 +17,7 @@ let base = ''
 let key = ''
 let loadedId = null
 let extraArgs = null
+let memory = null
 let tail = []
 export let activeEngine = null
 let stopped = () => {}
@@ -75,6 +77,22 @@ export function loadMeter(report) {
   }
 }
 
+// The memory the loaded model takes, in bytes: the engine prints the size of each part.
+export const modelMemory = text => [...text.matchAll(/(?:model|VAE) weights: ([\d.]+) MiB/g)].reduce((sum, [, size]) => sum + Number(size), 0) * 1048576
+
+// NVIDIA cards have their own memory. With several different cards it is not clear which one is used, so no total is given.
+export function cardMemory(text) {
+  const sizes = new Set(text.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(Number))
+  const [size] = sizes
+  return sizes.size === 1 && size > 0 ? size * 1048576 : null
+}
+async function memoryTotal(id) {
+  if (id === 'metal' || id === 'cpu') return os.totalmem()
+  if (id !== 'cuda') return null
+  const tool = OS === 'windows' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'nvidia-smi.exe') : 'nvidia-smi'
+  return new Promise(resolve => execFile(tool, ['--query-gpu=memory.total', '--format=csv,noheader,nounits'], { timeout: 5000, windowsHide: true, encoding: 'utf8' }, (error, text) => resolve(error ? null : cardMemory(text))))
+}
+
 async function launch(id, model, args, signal, onLoad = () => {}) {
   const dir = path.join(RUNTIME, 'engine', id)
   const port = await freePort()
@@ -82,6 +100,9 @@ async function launch(id, model, args, signal, onLoad = () => {}) {
   const keyFile = path.join(RUNTIME, 'engine.key')
   fs.writeFileSync(keyFile, key, { mode: 0o600 })
   tail = []
+  // Asked now, so the answer is ready long before the model is.
+  let told = ''
+  const room = memoryTotal(id)
   const log = fs.createWriteStream(path.join(RUNTIME, 'engine.log'))
   log.on('error', () => {})
   const proc = spawn(path.join(dir, exe), ['--listen-ip', '127.0.0.1', '--listen-port', String(port), '--api-key-file', keyFile, '--eager-load', ...engineArgs(model), ...args],
@@ -91,7 +112,7 @@ async function launch(id, model, args, signal, onLoad = () => {}) {
   const meter = loadMeter(onLoad)
   const keep = data => {
     log.write(data)
-    if (loadedId === null) meter(String(data))
+    if (loadedId === null) { meter(String(data)); told += data }
     tail = [...tail, ...String(data).split(/[\r\n]+/)].filter(Boolean).slice(-80)
   }
   proc.stdout.on('data', keep)
@@ -108,6 +129,11 @@ async function launch(id, model, args, signal, onLoad = () => {}) {
       await sleep(150)
     }
   } catch (error) { await stopEngine(); throw error } finally { fs.rmSync(keyFile, { force: true }) }
+  const used = modelMemory(told), total = await room
+  // It may have been stopped while the total was being looked up.
+  if (child !== proc) throw Object.assign(new Error('Cancelled'), { cancelled: true })
+  // A model larger than the card is only partly on it, so "of" would be wrong.
+  memory = used ? { used, total: total >= used ? total : null, card: id === 'cuda' } : null
   loadedId = model.id
   extraArgs = args.join(' ')
   activeEngine = id
@@ -131,6 +157,7 @@ export function killEngineNow() { child?.kill('SIGKILL') }
 
 export const isLoaded = model => !!child && loadedId === model.id
 export const loadedModel = () => child ? loadedId : null
+export const loadedMemory = () => loadedModel() ? memory : null
 
 const tuneKey = (id, model) => `${id}|${model.id}`
 const argsFor = (id, model) => machine.tuned(tuneKey(id, model))?.args || CANDIDATES[id]?.[0] || []

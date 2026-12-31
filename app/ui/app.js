@@ -434,6 +434,18 @@ function drawLoaded() {
   $('load').ariaLabel = `Load ${item.name}`
 }
 
+// What the chosen model is doing, for its card: the button loads or unloads it.
+function drawPower() {
+  const { job, loading, loaded, memory } = state, button = $('power')
+  if (!button) return
+  const id = state.settings.modelId, part = loading?.modelId === id ? loading.part : job?.stage === 'loading' && job.modelId === id ? job.part || 0 : null, ready = part === null && loaded === id
+  const size = bytes => (bytes / 1024 ** 3).toFixed(1)
+  button.textContent = part !== null ? `Loading ${percent(part)}` : ready ? 'Unload model' : 'Load model'
+  button.className = ready || part !== null ? 'line' : 'go'
+  button.disabled = part !== null || !!job || offline
+  $('memory').textContent = part !== null ? 'Loading into memory' : !ready ? 'Not loaded, so it takes no memory' : !memory ? 'Loaded' : `Loaded. Takes ${size(memory.used)} GB${memory.total ? ` of ${Math.round(memory.total / 1024 ** 3)} GB` : ' of'} ${memory.card ? 'graphics memory' : 'memory'}`
+}
+const askUnload = () => { $('sure-title').textContent = `Unload ${model().name}?`; $('sure').returnValue = ''; $('sure').showModal() }
 const licence = item => item.custom ? 'Check the license that came with this file.' : make('span', {}, make('b', { textContent: item.commercial ? 'Commercial use allowed. ' : 'Non-commercial use only. ' }), make('a', { href: item.licenseUrl, target: '_blank', rel: 'noreferrer', textContent: item.license }))
 const LOGOS = { 'qwen-image-2.1': 'qwen', 'flux2-klein-4b': 'flux', 'z-image-turbo': 'alibaba' }
 const logoFile = item => `logos/${LOGOS[item.id] || 'own'}.svg`
@@ -453,12 +465,17 @@ function drawModels() {
         button('Pause download', () => post('download/cancel'))
         action.append(make('progress', { id: 'bar', max: 1 }), make('small', { id: 'amount' }))
       } else if (!item.installed) button(`Download ${gigabytes(item.toDownload)}`, async () => { await post('settings', { modelId: item.id }); await post('download', { modelId: item.id }) }, using ? 'go' : 'line')
-      else if (using) action.append(make('b', { className: 'using', textContent: 'In use' }))
+      else if (using) {
+        action.append(make('small', { id: 'memory' }))
+        button('', () => state.loaded === item.id ? askUnload() : post('settings', { modelId: item.id }))
+        action.lastChild.id = 'power'
+      }
       else button('Use this', async () => { await post('settings', { modelId: item.id }); setPage('words') })
       return make('article', { className: 'model panel' }, logo(item), make('h3', { textContent: item.name }), make('p', { textContent: item.summary }), make('p', { className: 'rule' }, licence(item)), action)
     }))
     if (focus) [...document.querySelectorAll('[data-focus]')].find(node => node.dataset.focus === focus)?.focus()
   }
+  drawPower()
   if (download && $('bar')) {
     $('bar').value = download.done / download.total
     $('amount').textContent = download.phase === 'checking' ? 'Checking what is already here' : `${gigabytes(download.done)} of ${gigabytes(download.total)}${download.rate > 1e5 ? `, about ${spoken((download.total - download.done) / download.rate)} left` : ''}`
@@ -673,7 +690,7 @@ $('see-all').onclick = () => setPage('all')
 $('to-new').onclick = () => { rollHome(); if (matchMedia('(pointer: fine)').matches) prompt.focus(); else newCard.focus({ preventScroll: true }) }
 $('model').onclick = () => setPage('models')
 $('load').onclick = guard(() => post('settings', { modelId: model().id }))
-$('unload').onclick = () => { $('sure-title').textContent = `${$('unload').title}?`; $('sure').returnValue = ''; $('sure').showModal() }
+$('unload').onclick = askUnload
 $('sure').onclose = guard(async () => { if ($('sure').returnValue === 'yes') await post('unload') })
 $('sure').onclick = event => { if (event.target === $('sure')) $('sure').close('') }
 $('more').onclick = () => setPage('settings')
