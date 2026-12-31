@@ -376,16 +376,17 @@ function tick() {
   let stage = '', detail = '', part = 0
   if (job) {
     const elapsed = Date.now() - clock - job.startedAt
-    const left = job.expectedMs ? (job.expectedMs - elapsed) / 1000 : null
+    // With several pictures, the time left and the bar cover all of them. The ones still to come should take as long as this one.
+    const after = job.count - job.index - 1
+    const left = job.expectedMs ? (Math.max(0, job.expectedMs - elapsed) + after * job.expectedMs) / 1000 : null
     stage = job.stage === 'sampling' ? `Step ${Math.min((job.step ?? 0) + 1, job.steps)} of ${job.steps}` : STAGES[job.stage] || 'Getting ready'
     if (job.count > 1) stage = `Picture ${job.index + 1} of ${job.count}. ${stage}`
     if (job.part !== null) { part = job.part; detail = `, ${percent(part)}` } else if (job.stage !== 'loading') {
-      if (left > 1) detail = `, about ${spoken(left)} left`
+      if (left > 1) detail = `, about ${spoken(left)} left${after ? ` for all ${job.count}` : ''}`
       const steps = job.steps ? (job.stage === 'sampling' ? (job.step ?? 0) / job.steps * .88 : /decode|encoding/.test(job.stage) ? .9 : 0) : 0
-      part = job.expectedMs ? Math.min(.97, elapsed / job.expectedMs) : steps
+      part = (job.index + (job.expectedMs ? Math.min(.97, elapsed / job.expectedMs) : steps)) / job.count
       // A new estimate may be longer; the bar waits for it instead of moving back.
-      const key = `${job.id} ${job.index}`
-      farthest = { key, part: farthest.key === key ? Math.max(farthest.part, part) : part }
+      farthest = { key: job.id, part: farthest.key === job.id ? Math.max(farthest.part, part) : part }
       part = farthest.part
     }
   } else if (download) {
