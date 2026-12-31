@@ -178,6 +178,7 @@ function drawDeck() {
     if (image && far < 2) sharpen(image)
   })
   for (const node of [...deck.children]) if (!wanted.has(node)) node.remove()
+  $('to-new').hidden = !centreCard
   $('see-all').hidden = !images.length
   $('see-all').textContent = images.length === 1 ? 'Your picture' : `All ${images.length} pictures`
   drawGlow()
@@ -631,6 +632,8 @@ deck.addEventListener('wheel', event => {
 }, { passive: true })
 new ResizeObserver(() => { body.classList.add('still'); drawDeck(); requestAnimationFrame(() => body.classList.remove('still')) }).observe(deck)
 $('see-all').onclick = () => setPage('all')
+// However far along the row you are, this goes straight back to the first card. On a touch screen it leaves the keyboard closed.
+$('to-new').onclick = () => { centreCard = null; drawDeck(); if (matchMedia('(pointer: fine)').matches) prompt.focus(); else newCard.focus({ preventScroll: true }) }
 $('model').onclick = () => setPage('models')
 $('load').onclick = guard(() => post('settings', { modelId: model().id }))
 $('unload').onclick = () => { $('sure-title').textContent = `${$('unload').title}?`; $('sure').returnValue = ''; $('sure').showModal() }
