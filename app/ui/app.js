@@ -32,7 +32,7 @@ function layout() {
   const { naturalWidth: w, naturalHeight: h } = picture
   if (w) {
     const lifted = body.dataset.view === 'picture'
-    const top = lifted ? $('strip').offsetHeight + 24 : 0, bottom = lifted ? (images.length ? 124 : 24) : 0, side = lifted ? 24 : 0
+    const top = lifted ? $('strip').offsetHeight + 24 : 0, bottom = lifted ? (images.length ? innerHeight - $('rail').getBoundingClientRect().top + 8 : 24) : 0, side = lifted ? 24 : 0
     const width = innerWidth - side * 2, height = innerHeight - top - bottom
     const scale = lifted ? Math.min(width / w, height / h) : Math.max(width / w, height / h)
     picture.style.transform = `translate(${side + (width - w * scale) / 2}px, ${top + (height - h * scale) / 2}px) scale(${scale})`
@@ -51,8 +51,19 @@ function tint() {
   for (const [name, value] of [['--veil', words.veil], ['--blend', words.blend], ['--title-veil', title.veil], ['--title-blend', title.blend]]) root.style.setProperty(name, value)
 }
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+
+// The new picture spreads out from the circle it came from, over the old one.
+function spread(ghost, from) {
+  const box = from.getBoundingClientRect(), { a: scale, e: left, f: top } = new DOMMatrix(getComputedStyle(picture).transform)
+  const x = (box.left + box.width / 2 - left) / scale, y = (box.top + box.height / 2 - top) / scale
+  const reach = Math.max(...[0, picture.naturalWidth].flatMap(cx => [0, picture.naturalHeight].map(cy => Math.hypot(cx - x, cy - y))))
+  picture.animate([{ clipPath: `circle(${box.width / 2 / scale}px at ${x}px ${y}px)` }, { clipPath: `circle(${reach}px at ${x}px ${y}px)` }], { duration: 750, easing: 'cubic-bezier(.45, 0, .15, 1)' })
+  ghost.animate([{ opacity: 1 }, { opacity: 1, offset: .45 }, { opacity: 0 }], { duration: 750, fill: 'forwards' }).onfinish = () => ghost.remove()
+}
+
 let pictureTurn = 0
-async function showPicture(url, soften = false) {
+async function showPicture(url, soften = false, from = null) {
   const turn = ++pictureTurn
   const next = new Image()
   next.src = url
@@ -70,14 +81,24 @@ async function showPicture(url, soften = false) {
     }
     url = source.toDataURL('image/jpeg', .85)
   }
+  document.querySelectorAll('.ghost').forEach(node => node.remove())
+  let ghost = null
+  if (from && !calm.matches) {
+    ghost = picture.cloneNode()
+    ghost.removeAttribute('id'); ghost.className = 'ghost'; ghost.alt = ''
+    picture.before(ghost)
+    await ghost.decode().catch(() => {})
+    if (turn !== pictureTurn) return ghost.remove()
+  }
   picture.src = url
   await picture.decode().catch(() => {})
-  if (turn !== pictureTurn) return
+  if (turn !== pictureTurn) return ghost?.remove()
   root.style.setProperty('--shown', `url("${new URL(url, location.href)}")`)
   sample = pixels(picture)
   body.classList.add('still')
   layout(); tint()
   void picture.offsetWidth
+  if (ghost) spread(ghost, from)
   body.classList.remove('still')
 }
 
@@ -263,7 +284,7 @@ function showNotice(message) {
 
 // ── Pictures ──
 
-const backdrop = (node, image) => { node.style.backgroundImage = `url("${image.thumb ? '/thumbs/' : '/images/'}${image.file}")` }
+const small = image => `${image.thumb ? '/thumbs/' : '/images/'}${image.file}`
 async function makeThumb(image) {
   const full = new Image()
   full.src = `/images/${image.file}`
@@ -276,19 +297,65 @@ async function makeThumb(image) {
   image.thumb = true
 }
 
+const SPRING = 'linear(0, .36 10%, .9 24%, 1.13 37%, 1.06 52%, .985 70%, 1)'
+const dots = new WeakMap()
+let centred = null, wandered = false
 function drawRail() {
-  $('rail').replaceChildren(...(images.length > 6 ? [make('button', { type: 'button', className: 'every', textContent: `All ${images.length}`, onclick: () => setPage('all') })] : []),
-    ...images.slice(0, 6).map(image => {
-      const node = make('button', { type: 'button', title: image.prompt, ariaLabel: `Show: ${image.prompt}`, onclick: () => openImage(image) })
-      if (image === shown) node.setAttribute('aria-current', 'true')
-      backdrop(node, image)
-      return node
-    }))
-  const current = $('rail').querySelector('[aria-current]')
-  if (current) $('rail').scrollLeft = current.offsetLeft - ($('rail').clientWidth - current.offsetWidth) / 2
+  const row = $('row')
+  $('rail').hidden = !images.length
+  $('every').hidden = images.length < 4
+  $('every').textContent = `All ${images.length}`
+  const nodes = images.map(image => {
+    if (!dots.has(image)) dots.set(image, make('button', { type: 'button', title: image.prompt, ariaLabel: `Show: ${image.prompt}`, onclick: () => openImage(image) }, make('img', { loading: 'lazy', src: small(image), alt: '' })))
+    const node = dots.get(image)
+    // One Tab stop for the whole row. The arrow keys move along it.
+    node.tabIndex = image === shown ? 0 : -1
+    if (image === shown) node.setAttribute('aria-current', 'true'); else node.removeAttribute('aria-current')
+    return node
+  })
+  // Nodes already in place stay there, so the circles can grow and shrink smoothly.
+  const wanted = new Set(nodes)
+  for (const node of [...row.children]) if (!wanted.has(node)) node.remove()
+  const first = !row.children.length
+  nodes.forEach((node, index) => {
+    if (row.children[index] === node) return
+    row.insertBefore(node, row.children[index] || null)
+    if (calm.matches || (first && index > 14)) return
+    // The first ones arrive one after another. A new picture pushes the others aside.
+    if (first) node.animate([{ scale: 0, offset: 0 }], { duration: 600, delay: index * 45, easing: SPRING, fill: 'backwards' })
+    else node.animate([{ scale: 0, width: '0px', marginRight: '-10px', offset: 0 }], { duration: 800, easing: SPRING })
+  })
+  if (centred !== shown) { wandered = false; centre() }
+}
+// Circles shrink as they slide in behind All, and All gives a small bounce for each one.
+let shrunk = [], hiddenCount = 0
+function swallow() {
+  const row = $('row'), edge = row.scrollLeft, room = $('every').offsetWidth
+  const near = []
+  let count = 0
+  if (room && !calm.matches) for (const node of row.children) {
+    const middle = node.offsetLeft + node.offsetWidth / 2 - edge
+    if (middle > room) break
+    if (middle < room * .25) count++
+    near.push([node, Math.min(1, Math.max(.4, .4 + .6 * middle / room))])
+  }
+  for (const node of shrunk) node.style.scale = ''
+  for (const [node, scale] of near) node.style.scale = scale
+  shrunk = near.map(([node]) => node)
+  if (count !== hiddenCount && !calm.matches) $('every').animate([{ scale: 1 }, { scale: count > hiddenCount ? 1.12 : .92 }, { scale: 1 }], { duration: 260, easing: 'ease-out' })
+  hiddenCount = count
+}
+function centre(smooth = centred !== null) {
+  const row = $('row'), index = images.indexOf(shown)
+  centred = shown
+  if (index < 0) return
+  // Worked out from the final sizes, because the circles are still changing size now.
+  const style = getComputedStyle(row), size = parseFloat(style.getPropertyValue('--dot')), big = parseFloat(style.getPropertyValue('--big'))
+  const middle = parseFloat(style.paddingLeft) + index * (size + parseFloat(style.columnGap)) + big / 2
+  row.scrollTo({ left: middle - row.clientWidth / 2, behavior: smooth && !calm.matches ? 'smooth' : 'instant' })
 }
 function drawAll() {
-  $('all').replaceChildren(...(images.length ? images.map(image => { const ratio = (image.width || 1) / (image.height || 1); const node = make('button', { type: 'button', ariaLabel: `Show: ${image.prompt}`, title: image.prompt, onclick: () => openImage(image) }, make('img', { src: `${image.thumb ? '/thumbs/' : '/images/'}${image.file}`, loading: 'lazy', alt: '' })); node.style.flex = `${ratio} 1 ${ratio * 190}px`; node.style.aspectRatio = ratio; return node }) : [make('p', { textContent: 'Pictures you make appear here.' })]))
+  $('all').replaceChildren(...(images.length ? images.map(image => { const ratio = (image.width || 1) / (image.height || 1); const node = make('button', { type: 'button', ariaLabel: `Show: ${image.prompt}`, title: image.prompt, onclick: () => openImage(image) }, make('img', { src: small(image), loading: 'lazy', alt: '' })); node.style.flex = `${ratio} 1 ${ratio * 190}px`; node.style.aspectRatio = ratio; return node }) : [make('p', { textContent: 'Pictures you make appear here.' })]))
 }
 async function openImage(image, lift = true) {
   shown = image
@@ -296,8 +363,8 @@ async function openImage(image, lift = true) {
   $('save').href = `/images/${image.file}`
   $('save').download = image.file
   picture.alt = image.prompt || ''
-  await showPicture(`/images/${image.file}`)
   drawRail()
+  await showPicture(`/images/${image.file}`, false, lift ? dots.get(image) : null)
   if (lift && shown === image) { body.dataset.page = 'words'; setView('picture'); $('strip').focus({ preventScroll: true }) }
 }
 
@@ -360,6 +427,13 @@ prompt.addEventListener('scroll', align)
 $('model').onclick = () => setPage('models')
 $('more').onclick = () => setPage('settings')
 $('back').onclick = () => setPage('words')
+$('every').onclick = () => setPage('all')
+$('row').addEventListener('scroll', swallow, { passive: true })
+// The row can be too short to reach the open picture until its circle has finished growing.
+$('row').addEventListener('transitionend', event => { swallow(); if (event.propertyName === 'width' && event.target === dots.get(shown) && !wandered) centre() })
+for (const kind of ['wheel', 'touchmove']) $('row').addEventListener(kind, () => { wandered = true }, { passive: true })
+// A plain mouse wheel moves the row sideways.
+$('row').addEventListener('wheel', event => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) { event.preventDefault(); $('row').scrollLeft += event.deltaY } }, { passive: false })
 $('add-photo').onclick = () => $('photo-file').click()
 $('photo-file').onchange = guard(async event => { const files = [...event.target.files]; event.target.value = ''; await addPhotos(files) })
 $('refresh').onclick = guard(() => post('models/refresh'))
@@ -399,7 +473,7 @@ function applyMode() {
   tint()
 }
 darkQuery.addEventListener('change', applyMode)
-addEventListener('resize', () => { body.classList.add('still'); layout(); fit(); tint(); requestAnimationFrame(() => body.classList.remove('still')) })
+addEventListener('resize', () => { body.classList.add('still'); layout(); fit(); tint(); centre(false); requestAnimationFrame(() => body.classList.remove('still')) })
 
 function connect() {
   const events = new EventSource('/api/events')
@@ -425,7 +499,7 @@ function connect() {
     activePreview = null
     images.unshift(image)
     openImage(image, prompt.value === sentPrompt && body.dataset.page === 'words')
-    makeThumb(image).then(drawRail).catch(() => {})
+    makeThumb(image).catch(() => {})
   })
   events.onopen = () => { offline = false; tick() }
   events.onerror = () => { offline = true; tick() }
