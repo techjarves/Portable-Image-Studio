@@ -10,7 +10,7 @@ Create and edit images on your own computer. One folder works on Windows, Linux 
    - **macOS:** open Terminal, type `bash `, drag `mac.sh` into the window and press Return
    - **Linux:** run `bash linux.sh` in a terminal
 3. The first start on each system downloads what that system needs. After that it works offline.
-4. Your browser opens. Download a model, describe a picture and press **Make it**. The picture forms on the middle card, then opens in full.
+4. Your browser opens. Download a model, describe a picture and press **Make it**. The picture forms on the middle card. Click it to see it in full.
 
 Keep the terminal window open while you use the app. Close it to stop.
 

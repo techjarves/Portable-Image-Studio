@@ -8,7 +8,7 @@ const FIRST = 'first.jpg'
 const SHAPES = { square: ['Square', 1024, 1024], wide: ['Wide', 1344, 768], tall: ['Tall', 768, 1344] }
 const store = JSON.parse(localStorage.getItem('draft') || '{}')
 const form = { shape: 'wide', mode: '', count: 1, steps: '', seed: '', ...store.form }
-let state = null, images = [], shown = null, photos = [], centreCard = null, sample = null, sentPrompt = null, clock = 0, activePreview = null, statusText = '', offline = false
+let state = null, images = [], shown = null, photos = [], centreCard = null, sample = null, clock = 0, activePreview = null, statusText = '', offline = false, arriving = 0, awaited = 0, finished = ''
 
 prompt.value = store.prompt || ''
 
@@ -181,7 +181,7 @@ function showGlow(source) {
 }
 // The first card shows the photo to change, or the picture while it is being made.
 async function drawNew() {
-  const busy = state?.job && state.job.kind !== 'tune', photo = photos.at(-1), text = newCard.querySelector('div'), caption = newCard.querySelector('p')
+  const busy = arriving || (state?.job && state.job.kind !== 'tune'), photo = photos.at(-1), text = newCard.querySelector('div'), caption = newCard.querySelector('p')
   newCard.classList.toggle('busy', !!busy)
   text.querySelector('svg').toggleAttribute('hidden', !!busy)
   text.querySelector('.percent').hidden = !busy
@@ -194,6 +194,7 @@ async function drawNew() {
   const making = busy && activePreview
   live.hidden = !making && !photo
   newCard.classList.toggle('over', !live.hidden)
+  newCard.classList.toggle('forming', !!making)
   text.hidden = !live.hidden && !busy
   caption.hidden = !photo || !!busy
   caption.firstChild.textContent = 'Your photo'
@@ -324,7 +325,8 @@ function tick() {
   }
   const line = picturing ? '' : stage + detail
   if (line !== statusText) $('status').textContent = statusText = line
-  if ($('spoken').textContent !== stage) $('spoken').textContent = stage
+  const say = stage || finished
+  if ($('spoken').textContent !== say) $('spoken').textContent = say
   document.title = job || download ? `${percent(part)} Portable Image Studio` : 'Portable Image Studio'
   $('progress').style.transform = `scaleX(${part})`
 }
@@ -566,7 +568,7 @@ const submit = guard(async event => {
   if (!model().installed) return setPage('models')
   if (!prompt.value.trim()) { prompt.focus(); throw new Error(photos.length ? 'Say what to change first.' : 'Say what you want to see first.') }
   showNotice('')
-  sentPrompt = prompt.value
+  awaited = form.count; finished = ''
   centreCard = null
   drawDeck()
   await post('generate', { modelId: model().id, prompt: prompt.value, mode: form.mode, count: form.count, steps: form.steps, seed: form.seed, ...sizeFor(), photos: photos.map(photo => photo.url) })
@@ -672,18 +674,27 @@ function connect() {
       if (notice.kind === 'tuned') showToast(7000, `Fastest settings saved: ${spoken(notice.ms / 1000)} a picture.`); else { if (body.dataset.page !== 'words') setPage('words'); showNotice(notice.message) }
     }
     // A stopped picture leaves its unfinished preview behind.
-    if (before?.job && !state.job && activePreview) { activePreview = null; glowing = ''; drawNew(); drawGlow() }
+    if (before?.job && !state.job && activePreview && !arriving) { activePreview = null; glowing = ''; drawNew(); drawGlow() }
   })
   events.addEventListener('preview', event => {
     const { id, image } = JSON.parse(event.data)
     showPreview(id, image)
   })
-  events.addEventListener('image', event => {
+  events.addEventListener('image', async event => {
     const image = JSON.parse(event.data)
-    activePreview = null; glowing = ''
-    drawNew()
+    // The preview stays until the finished picture is ready to take its place.
+    arriving++
+    await cardFor(image).firstChild.decode().catch(() => {})
+    arriving--; awaited--
+    activePreview = null; glowing = ''; finished = 'Your picture is ready.'
     images.unshift(image)
-    openImage(image, prompt.value === sentPrompt && body.dataset.page === 'words')
+    body.classList.add('still')
+    // With several pictures on the way, the card being made stays in the middle until the last one.
+    if (!centreCard && awaited <= 0) centreCard = image
+    drawNew()
+    if (body.dataset.view === 'picture') drawRail(); else openImage(image, false)
+    void deck.offsetWidth
+    body.classList.remove('still')
     drawAll()
     makeThumb(image).catch(() => {})
   })

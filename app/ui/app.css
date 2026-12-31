@@ -74,7 +74,9 @@ h1, .top b { font-size: 17px; font-weight: 700; margin-right: auto }
 .ask { margin-top: 16px; padding: 11px 24px; border-radius: 99px; background: var(--ink); color: var(--box-solid); font-weight: 700; transition: scale .2s var(--ease) } .ask:hover { scale: 1.05 } .card:not(.on) .ask { opacity: .6 }
 .percent { font-size: 76px; font-weight: 600; line-height: 1; letter-spacing: -.03em; margin-bottom: 8px }
 .busy div { font-variant-numeric: tabular-nums } .busy strong { font-size: 20px }
-.over div { color: #fff; background: radial-gradient(closest-side, #0009, #0006 60%, #0003) } .over small { color: #fff }
+/* The photo is blurred while it is being changed, so the numbers over it are easy to read. */
+.new .live { transition: filter .5s, scale .5s } .busy .live { filter: blur(26px); scale: 1.18 } .forming .live { filter: blur(7px); scale: 1.05 }
+.over div { color: #fff; background: #0006 } .over small { color: #fff }
 .home svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 .box { position: relative; width: min(780px, 100% - 32px); margin: 28px auto; background: var(--box); border-radius: 30px; padding: 20px 20px 16px 24px; overflow: hidden }
 .box:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 35%, transparent) }
@@ -96,7 +98,9 @@ textarea { display: block; width: 100%; height: 28px; max-height: 112px; padding
 .go { background: var(--act); color: var(--act-ink); font-size: 21px; font-weight: 700; padding: 13px 28px; border-radius: 99px; white-space: nowrap; transition: background-color .2s, transform .2s var(--ease) }
 .go:hover { background: #ff8242 } .go:active { transform: scale(.97) }
 .go:focus-visible { outline-color: var(--ink); border-radius: 99px }
-.tools .go { font-size: 16px; font-weight: 700; padding: 0 24px } [data-busy] #go { background: var(--ink); color: #1c1820 } :root:not([data-mode="dark"]) [data-busy] #go { color: #fff }
+.tools .go { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; padding: 0 24px } [data-busy] #go { background: var(--ink); color: #1c1820 } :root:not([data-mode="dark"]) [data-busy] #go { color: #fff }
+[data-busy] #go::before { content: ""; width: 17px; height: 17px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: var(--act); animation: turn .8s linear infinite }
+@keyframes turn { to { rotate: 1turn } }
 .progress { position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: var(--act); transform-origin: 0 0; transform: scaleX(0) }
 .progress { transition: transform .25s linear }
 .notice { margin-top: 10px; font-size: 16px; color: var(--bad); font-weight: 700; max-width: 75ch }
@@ -171,7 +175,7 @@ body:not([data-view="picture"]) .rail { visibility: hidden }
 }
 @media (max-width: 520px) { body { font-size: 16px } .seek span { display: none } .rail { max-width: 100vw; padding-left: var(--edge) } .choice label { padding: 7px 11px } .nav { gap: 20px; padding: 16px 20px 14px } .nav h1 { display: none } #model { overflow: hidden; text-overflow: ellipsis } .card, .card:focus-visible { border-radius: 28px } .new strong { font-size: 24px } .box { margin: 20px auto 16px; border-radius: 26px; padding: 16px 16px 14px 20px } .chip { padding: 0 14px } #go { margin-left: auto; padding: 0 20px } .status { order: -1; flex: 0 0 100%; padding: 0; text-align: left } .status:empty { display: none } .acts { gap: 12px } .acts .go { padding: 9px 15px; font-size: 16px } }
 @media (max-height: 620px) { .box { margin: 14px auto } .new svg, .new:not(.busy) small { display: none } .percent { font-size: 48px } .rail { --dot: 48px; --big: 70px; bottom: 2px } .toast { bottom: 100px } }
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important } [data-busy] #go::before { animation-duration: 4s } }
 /* On the home screen a message sits at the top, clear of the typing box. */
 [data-page="words"][data-view="write"] .toast { top: 64px; bottom: auto }
 @media (forced-colors: active) { .box { border: 1px solid } h2, .find, .find::placeholder { color: CanvasText; background: none } .choice label:has(:checked) { outline: 3px solid Highlight } }
