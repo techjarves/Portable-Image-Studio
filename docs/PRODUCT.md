@@ -7,7 +7,7 @@
 web
 
 ## Stack
-Delegated: React + Vite source in `app/ui-src/`, compiled to static files in `app/ui/` that ship with the app. Users never run a build.
+Plain HTML, CSS and JavaScript modules in `app/ui/`, served as they are. No build step and no packages.
 
 ## Users
 People who want to make and edit images on their own computer, without a cloud account. Many arrive from a Tech Jarves video and are comfortable double-clicking a launcher but not using a terminal. Some carry the app on a USB drive between Windows, Linux and Mac computers.
@@ -26,11 +26,11 @@ Runs in the user's browser from a local server. An image takes from seconds to o
 - Qwen Image 2.1 is the default model. Its license is non-commercial and the app says so before download.
 - Past pictures keep their prompt and settings and can be reused.
 - Must work offline after setup, so fonts and icons ship with the app.
-- Layout confirmed by the user: large picture, fixed side panel for prompt and controls, filmstrip of past images.
+- Screen confirmed by the user: the prompt is cut out of a coloured sheet in giant letters with the picture behind it; the sheet lifts to show the finished picture. Earlier layouts with a side panel and filmstrip were rejected as ordinary.
 - Light and dark modes are both required; follow the system by default, with a switch in the app.
 
 ## Brand Commitments
-Name: Portable Image Studio. A Tech Jarves project. The user rejected the look of its predecessor (Portable Local Studio): a centred chat-style prompt box with a greeting headline, rows of pill buttons and card grids.
+Name: Portable Image Studio. A Tech Jarves project. The user rejected the look of its predecessor (Portable Local Studio): a centred chat-style prompt box with a greeting headline, rows of pill buttons and card grids. They want a unique, striking design.
 
 ## Evidence on Hand
 Speeds measured on an Apple M5 Pro. No Windows or Linux speeds yet; do not state any.

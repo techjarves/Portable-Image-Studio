@@ -1,0 +1,132 @@
+@font-face { font-family: "Dela Gothic One"; font-weight: 400 900; font-display: block; src: url("fonts/dela-gothic-one-400-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD }
+@font-face { font-family: "Dela Gothic One"; font-weight: 400 900; font-display: block; src: url("fonts/dela-gothic-one-400-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF }
+@font-face { font-family: Figtree; font-weight: 300 900; font-display: swap; src: url("fonts/figtree-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD }
+@font-face { font-family: Figtree; font-weight: 300 900; font-display: swap; src: url("fonts/figtree-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF }
+
+@property --lift { syntax: "<length>"; inherits: true; initial-value: 0px }
+
+/* --hue comes from the current picture; everything else follows from it. */
+:root {
+  --hue: 5; --veil: .2; --blend: normal; --title-veil: .2; --title-blend: normal; --size: 112px; --edge: 48px;
+  --sheet: oklch(.93 .055 var(--hue)); --ink: oklch(.25 .08 var(--hue)); --soft: oklch(.42 .08 var(--hue));
+  --field: oklch(.975 .02 var(--hue)); --line: oklch(.55 .07 var(--hue)); --ground: oklch(.86 .05 var(--hue));
+  --veil-ink: oklch(.3 .13 var(--hue)); --act: #ff6a1f; --act-ink: #2b0500; --bad: oklch(.45 .18 28);
+  --ease: cubic-bezier(.2, .85, .25, 1);
+  color-scheme: light;
+}
+:root[data-mode="dark"] {
+  --sheet: oklch(.243 .08 var(--hue)); --ink: oklch(.95 .025 var(--hue)); --soft: oklch(.8 .05 var(--hue));
+  --field: oklch(.27 .08 var(--hue)); --line: oklch(.6 .07 var(--hue)); --ground: oklch(.15 .045 var(--hue));
+  --veil-ink: oklch(.98 .03 var(--hue)); --bad: oklch(.82 .12 40);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+html, body { height: 100%; overflow: hidden }
+body { font: 500 17px/1.45 Figtree, system-ui, sans-serif; color: var(--ink); background: var(--ground); accent-color: var(--act); transition: background-color .6s }
+button, input, textarea, a { font: inherit; color: inherit }
+button { border: 0; background: none; cursor: pointer; padding: 0 }
+code { font: inherit; font-weight: 700 }
+::selection { background: color-mix(in oklab, var(--act) 55%, transparent) }
+:focus-visible { outline: 3px solid var(--act); outline-offset: 4px; border-radius: 4px }
+.text:focus-visible { outline-offset: 7px; border-radius: 99px } .strip:focus { outline: 0 }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+* { scrollbar-width: thin; scrollbar-color: var(--line) transparent }
+
+.stage { position: fixed; inset: 0; overflow: hidden }
+#picture { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; transition: transform .95s var(--ease) }
+.still #picture, .still .sheet, .still .strip { transition: none }
+
+.sheet { position: fixed; inset: 0 0 auto; background: var(--sheet); overflow: hidden; --lift: 0px; transform: translateY(var(--lift)); transition: --lift .95s var(--ease), background-color .6s, visibility 0s; display: flex; flex-direction: column; max-height: 100dvh }
+[data-view="picture"] .sheet { --lift: calc(-100% - 8px); --lift: calc(var(--tall) * -1 - 8px); visibility: hidden; transition: --lift .95s var(--ease), background-color .6s, visibility 0s .95s }
+[data-page="models"] .sheet, [data-page="settings"] .sheet, [data-page="all"] .sheet { height: 100dvh }
+.page { display: none }
+[data-page="words"] [data-name="words"], [data-page="models"] [data-name="models"], [data-page="settings"] [data-name="settings"], [data-page="all"] [data-name="all"] { display: block }
+[data-page="words"] .back, body:not([data-page="words"]) :is(#add-photo, .photos, .mask, .progress) { display: none }
+
+.top { display: flex; align-items: center; gap: 18px; padding: 20px var(--edge) 0; min-height: 54px }
+h1 { font-size: 17px; font-weight: 700; margin-right: auto }
+.text { font-weight: 700; text-decoration: underline transparent; text-underline-offset: 5px; text-decoration-thickness: 2px; transition: text-decoration-color .2s; white-space: nowrap; cursor: pointer; padding: 6px 0 }
+.text:hover { text-decoration-color: currentColor }
+.photos { display: flex; gap: 10px }
+.photos button { width: 44px; height: 44px; border-radius: 50%; background-size: cover; background-position: center; position: relative }
+.photos button::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #000a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='m15 15 14 14M29 15 15 29'/%3E%3C/svg%3E"); opacity: 0; transition: opacity .2s }
+.photos button:is(:hover, :focus-visible)::after { opacity: 1 }
+
+/* The visible words are holes: #letters shows the picture at exactly the place where the stage shows it. */
+.write { padding: 14px var(--edge) 0 }
+textarea, #letters { font: 900 var(--size)/1.1 "Dela Gothic One", system-ui, sans-serif; font-synthesis: none; letter-spacing: -.035em; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal }
+textarea { display: block; width: 100%; height: clamp(150px, 42dvh, 460px); padding: 0 0 .1em; border: 0; outline: 0; resize: none; background: none; color: transparent; caret-color: var(--act); overflow: hidden auto; scrollbar-width: none; position: relative; z-index: 1 }
+textarea:focus-visible { outline: 0 }
+.mask { position: absolute; left: 0; top: 0; width: 100vw; height: 100dvh; pointer-events: none; z-index: 2 }
+#letters { position: absolute; inset: 0; color: transparent; background: linear-gradient(color-mix(in srgb, var(--veil-ink) calc(var(--veil) * 100%), transparent) 0 0), var(--shown) center calc(50% - var(--lift)) / cover, var(--shown) center calc(50% - var(--lift)) / cover; background-blend-mode: normal, var(--blend), normal; -webkit-background-clip: text; background-clip: text }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; padding: 18px var(--edge) 24px; position: relative; z-index: 1 }
+.choice { border: 0; padding: 0; display: flex; align-items: flex-start; gap: 2px; min-width: 0 }
+.choice label { cursor: pointer; font-weight: 700; padding: 7px 14px; border-radius: 99px; position: relative; transition: background-color .2s; white-space: nowrap }
+.choice label:hover { background: color-mix(in oklab, var(--ink) 14%, transparent) }
+.choice label:has(:checked) { background: var(--ink); color: var(--sheet) }
+.choice label:has(:focus-visible) { outline: 3px solid var(--act); outline-offset: 3px }
+.choice input { position: absolute; opacity: 0; inset: 0; cursor: pointer }
+.bar .choice:first-child { margin-left: -14px }
+.status { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--soft); text-align: right }
+.go { background: var(--act); color: var(--act-ink); font-size: 21px; font-weight: 700; padding: 13px 28px; border-radius: 99px; white-space: nowrap; transition: background-color .2s, transform .2s var(--ease) }
+.go:hover { background: #ff8242 } .go:active { transform: scale(.97) }
+.go:focus-visible { outline-color: var(--ink); border-radius: 99px }
+[data-busy] #go { background: var(--ink); color: var(--sheet) }
+.progress { position: absolute; left: 0; bottom: 0; height: 8px; width: 100%; background: var(--act); transform-origin: 0 0; transform: scaleX(0) }
+.progress { transition: transform .25s linear }
+.notice { margin: 4px var(--edge) 0; color: var(--bad); font-weight: 700; max-width: 75ch }
+
+.page:not(form) { padding: 24px var(--edge) 48px; overflow: auto; min-height: 0 }
+h2 { width: fit-content; max-width: 100%; color: transparent; background: linear-gradient(color-mix(in srgb, var(--veil-ink) calc(var(--title-veil) * 100%), transparent) 0 0), var(--shown) center 35% / cover, var(--shown) center 35% / cover; background-blend-mode: normal, var(--title-blend), normal; -webkit-background-clip: text; background-clip: text; font: 900 clamp(44px, 9vw, 128px)/1.36 "Dela Gothic One", system-ui, sans-serif; font-synthesis: none; letter-spacing: -.035em; margin-bottom: 24px }
+.model { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 40px; align-items: center; padding: 24px 0; border-top: 2px solid var(--line) }
+.model h3 { font-size: 27px; line-height: 1.15; font-weight: 700 }
+.model p { max-width: 65ch } .model .rule { color: var(--soft) } .model .rule b { color: var(--ink) }
+.model .do { grid-column: 2; grid-row: 1 / span 3; text-align: right }
+.model progress { width: 220px; height: 8px; display: block; margin-top: 10px; appearance: none; border: 0; background: var(--line) }
+progress::-webkit-progress-bar { background: color-mix(in oklab, var(--line) 50%, transparent) } progress::-webkit-progress-value { background: var(--act) } progress::-moz-progress-bar { background: var(--act) }
+.line { font-weight: 700; border: 2px solid; padding: 9px 20px; border-radius: 99px; transition: background-color .2s, color .2s }
+.line:hover { background: var(--ink); color: var(--sheet); border-color: var(--ink) }
+#models { border-bottom: 2px solid var(--line) }
+.note { padding-top: 22px; max-width: 70ch }
+.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 40px 56px; max-width: 1100px }
+.settings legend, .settings b, .settings label:not(.choice *) { font-weight: 700 }
+.settings legend { padding: 0; margin-bottom: 8px }
+.settings input[inputmode] { display: block; width: 100%; margin: 8px 0 6px; padding: 11px 14px; background: var(--field); border: 2px solid var(--line); border-radius: 8px; font-weight: 500 }
+.settings input::placeholder { color: var(--soft); opacity: 1 }
+.settings small { font-size: 15px; font-weight: 500; color: var(--soft) } .settings p { margin-bottom: 14px }
+.all { display: flex; flex-wrap: wrap; gap: 10px } .all:has(button)::after { content: ""; flex: 1000 1 0 }
+.all button { min-width: 0 } .all img { width: 100%; height: 100%; object-fit: cover; display: block }
+.all button:hover img { filter: brightness(1.12) }
+
+.strip { position: fixed; inset: 0 0 auto; display: flex; align-items: center; gap: 28px; background: var(--sheet); padding: 12px var(--edge); transform: translateY(-105%); visibility: hidden; transition: transform .7s var(--ease), background-color .6s, visibility 0s .7s }
+[data-view="picture"] .strip { transform: none; visibility: visible; transition: transform .7s .25s var(--ease), background-color .6s }
+.pull { flex: 1; min-width: 0; text-align: left; padding: 8px 0 }
+#caption { display: block; font: 900 22px/1.3 "Dela Gothic One", system-ui, sans-serif; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.acts { display: flex; align-items: center; gap: 24px } .acts a { text-decoration-color: transparent } .acts .go { font-size: 18px; padding: 10px 22px }
+
+.rail { position: fixed; right: calc(var(--edge) - 8px); bottom: 24px; max-width: calc(100vw - var(--edge) * 2); display: flex; gap: 10px; align-items: center; padding: 8px; overflow: auto hidden; scrollbar-width: none }
+.rail button { flex: none; width: 76px; height: 76px; border-radius: 50%; border: 4px solid #fff; background: var(--sheet) center / cover; box-shadow: 0 3px 12px #0006; transition: transform .3s var(--ease) }
+.rail button:hover { transform: scale(1.07) } .rail [aria-current] { border-color: var(--act) }
+.rail .every { background: var(--sheet); color: var(--ink); font-weight: 700; font-size: 15px; border-color: var(--sheet) }
+.rail button:focus-visible { border-radius: 50%; outline-offset: 1px }
+body:not([data-page="words"]) .rail { visibility: hidden }
+
+.toast { position: fixed; left: var(--edge); bottom: 40px; background: var(--sheet); padding: 13px 22px; border-radius: 99px; box-shadow: 0 6px 24px #0005; font-weight: 700 } .toast button { margin-left: 16px }
+.drop { position: fixed; inset: 0; display: none; place-items: center; background: var(--act); color: var(--act-ink); font: 900 clamp(38px, 8vw, 112px)/1 "Dela Gothic One", system-ui, sans-serif; letter-spacing: -.035em; text-align: center; z-index: 9 }
+.dragging .drop { display: grid }
+
+@media (max-width: 900px) {
+  :root { --edge: 22px }
+  .status { order: 9; width: 100%; margin: 0; text-align: left } .bar { gap: 10px 18px; padding-bottom: 18px } #go { margin-left: auto }
+  .strip { flex-wrap: wrap; gap: 4px 20px } .pull { flex-basis: 100% } .acts { width: 100%; gap: 18px; justify-content: space-between }
+  .model { grid-template-columns: 1fr } .model .do { grid-column: 1; grid-row: auto; text-align: left; margin-top: 8px }
+  .rail { bottom: 12px; right: 0; max-width: 100vw; padding-inline: var(--edge) } .rail button { width: 60px; height: 60px }
+  .toast { bottom: 100px }
+}
+@media (max-width: 520px) { body { font-size: 16px } textarea { height: 34dvh } #go { font-size: 18px; padding: 11px 20px } .choice label { padding: 7px 11px } .bar .choice:first-child { margin-left: -11px } .acts { gap: 12px } .acts .go { padding: 9px 15px; font-size: 16px } }
+@media (max-height: 620px) { textarea { height: max(84px, calc(100dvh - 330px)) } .rail { bottom: 6px } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: .01s !important; transition-delay: 0s !important } }
+@media (forced-colors: active) { .mask { display: none } textarea { color: CanvasText } h2 { color: CanvasText; background: none } .choice label:has(:checked) { outline: 3px solid Highlight } }

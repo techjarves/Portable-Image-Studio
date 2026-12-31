@@ -48,12 +48,32 @@ const lastLines = () => tail.join('\n')
 
 export function explain(text) {
   if (/out of memory|failed to allocate|alloc.*fail|OutOfDeviceMemory|insufficient memory|ErrorOutOf/i.test(text)) {
-    return { code: 'memory', message: 'This picture needed more memory than the computer has free. Try a smaller size, or close other apps that use the graphics card.' }
+    return { code: 'memory', message: 'This picture needed more memory than the computer has free. Close other apps that use the graphics card, or choose FLUX.2 klein, which needs less.' }
   }
   return { code: 'engine', message: 'The image engine stopped unexpectedly. Try again; if it keeps happening, the details are in engine.log.' }
 }
 
-async function launch(id, model, args, signal) {
+// Reads how much of the model is in memory from the engine's own output. Parts load one after another.
+export function loadMeter(report) {
+  const sizes = []
+  let finished = 0, last = 0
+  return text => {
+    for (const line of text.split(/[\r\n]+/)) {
+      const weights = /(?:model|VAE) weights: ([\d.]+) MiB/.exec(line)
+      if (weights) { sizes.push(Number(weights[1])); continue }
+      const count = /\| *(\d+)\/(\d+) - +[\d.]+[KMG]B\/s/.exec(line)
+      if (/loading tensors completed/.test(line)) finished++
+      else if (!count) continue
+      const total = sizes.reduce((a, b) => a + b, 0)
+      if (!total) continue
+      const before = sizes.slice(0, finished).reduce((a, b) => a + b, 0)
+      const part = Math.min(1, (before + (count ? (sizes[finished] || 0) * count[1] / count[2] : 0)) / total)
+      if (part > last) report(last = part)
+    }
+  }
+}
+
+async function launch(id, model, args, signal, onLoad = () => {}) {
   const dir = path.join(RUNTIME, 'engine', id)
   const port = await freePort()
   key = crypto.randomBytes(24).toString('hex')
@@ -65,8 +85,11 @@ async function launch(id, model, args, signal) {
   const proc = spawn(path.join(dir, exe), ['--listen-ip', '127.0.0.1', '--listen-port', String(port), '--api-key-file', keyFile, '--eager-load', ...engineArgs(model), ...args],
     { cwd: dir, env: environment(dir), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
   child = proc
+  loadedId = null
+  const meter = loadMeter(onLoad)
   const keep = data => {
     log.write(data)
+    if (loadedId === null) meter(String(data))
     tail = [...tail, ...String(data).split(/[\r\n]+/)].filter(Boolean).slice(-80)
   }
   proc.stdout.on('data', keep)
@@ -107,7 +130,7 @@ export const isLoaded = model => !!child && loadedId === model.id
 const tuneKey = (id, model) => `${id}|${model.id}`
 const argsFor = (id, model) => machine.tuned(tuneKey(id, model))?.args || CANDIDATES[id]?.[0] || []
 
-export async function ensureModel(model, signal) {
+export async function ensureModel(model, signal, onLoad) {
   if (isLoaded(model) && extraArgs === argsFor(activeEngine, model).join(' ')) return
   if (!isInstalled(model)) throw Object.assign(new Error('Download this model first.'), { code: 'missing', status: 409 })
   const order = [machine.preferredEngine, ...machine.engines.filter(id => id !== machine.preferredEngine)].filter(Boolean)
@@ -115,7 +138,7 @@ export async function ensureModel(model, signal) {
   await stopEngine()
   let failure
   for (const id of order) {
-    try { return await launch(id, model, argsFor(id, model), signal) } catch (error) {
+    try { return await launch(id, model, argsFor(id, model), signal, onLoad) } catch (error) {
       if (error.cancelled || error.code === 'memory') throw error
       failure = error
     }
@@ -157,12 +180,14 @@ export async function generate(model, request, signal, onProgress = () => {}) {
     if (job.status === 'failed') throw Object.assign(new Error(job.error?.message), explain(`${job.error?.message}\n${lastLines()}`))
     const progress = job.progress || {}
     const mark = job.preview ? `${job.preview.pass}/${job.preview.step}` : ''
+    // The engine still says "preparing" while it draws the first step, and only counts a step once it is done.
+    const drawing = progress.stage === 'sampling' || progress.stage === 'preparing'
     onProgress({
-      stage: progress.stage || 'preparing', step: progress.stage === 'sampling' ? progress.completed : null, steps: progress.total, elapsed: progress.elapsed_ms || 0,
+      stage: drawing ? 'sampling' : progress.stage || 'preparing', step: drawing ? progress.completed ?? 0 : null, steps: progress.stage === 'sampling' ? progress.total : null, elapsed: progress.elapsed_ms || 0,
       preview: mark && mark !== shown ? job.preview.b64_json : undefined,
     })
     shown = mark
-    await sleep(250)
+    await sleep(120)
   }
 }
 
@@ -175,18 +200,20 @@ const CANDIDATES = {
 }
 
 export async function tune(model, signal, report) {
-  await ensureModel(model, signal)
+  await ensureModel(model, signal, part => report({ part: part * .1 }))
   const id = activeEngine
   const options = CANDIDATES[id] || [[]]
   const request = { prompt: 'a red bicycle against a white wall', width: model.baseSize, height: model.baseSize, seed: 7, mode: model.defaultMode, preview: false }
   const results = []
   for (const [index, args] of options.entries()) {
-    report({ index, count: options.length })
+    // Loading, a small warm-up and one full picture, as a share of the whole test.
+    const at = share => report({ index, count: options.length, part: .1 + .9 * (index + share) / options.length })
+    at(0)
     try {
       await stopEngine()
-      await launch(id, model, args, signal)
+      await launch(id, model, args, signal, part => at(part * .25))
       await generate(model, { ...request, width: 256, height: 256, steps: 1 }, signal)
-      results.push({ args, ms: (await generate(model, request, signal)).ms })
+      results.push({ args, ms: (await generate(model, request, signal, ({ step, steps }) => { if (step && steps) at(.3 + .65 * step / steps) })).ms })
     } catch (error) {
       if (error.cancelled) throw error
       results.push({ args, error: error.message.slice(-300) })

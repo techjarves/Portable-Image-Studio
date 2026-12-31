@@ -12,7 +12,7 @@ import * as studio from './studio.mjs'
 const FIRST_PORT = Number(process.env.PIS_PORT) || 41730
 const APP = 'portable-image-studio'
 const folderId = crypto.createHash('sha256').update(ROOT).digest('hex').slice(0, 16)
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' }
 let port = 0
 
 const json = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(body)) }
@@ -73,6 +73,7 @@ const routes = {
   'POST /api/download/cancel': () => studio.cancelDownload(),
   'POST /api/images/delete': async req => gallery.deleteImage(String((await readBody(req)).file)),
   'POST /api/images/restore': async req => gallery.restoreImage(String((await readBody(req)).file)),
+  'POST /api/images/thumb': async req => { const { file, data } = await readBody(req, 1e6); gallery.saveThumb(String(file), data) },
   'POST /api/open-pictures': () => openPath(OUTPUTS),
   'POST /api/models/refresh': () => { studio.refreshModels(); studio.clearNotice() },
 }
@@ -91,13 +92,13 @@ const server = http.createServer(async (req, res) => {
       return
     }
     if (req.method !== 'GET' || pathname.startsWith('/api/')) return json(res, 404, { error: 'Not found' })
-    if (pathname.startsWith('/images/')) {
-      const file = gallery.imagePath(pathname.slice(8))
+    if (pathname.startsWith('/images/') || pathname.startsWith('/thumbs/')) {
+      const file = pathname.startsWith('/images/') ? gallery.imagePath(pathname.slice(8)) : gallery.thumbPath(pathname.slice(8))
       return file ? sendFile(req, res, file, 'private, max-age=31536000, immutable') : json(res, 404, { error: 'Not found' })
     }
     const file = path.join(UI, path.normalize(decodeURIComponent(pathname === '/' ? '/index.html' : pathname)))
     if (!file.startsWith(UI + path.sep)) return json(res, 404, { error: 'Not found' })
-    sendFile(req, res, file, pathname.startsWith('/assets/') ? 'max-age=31536000, immutable' : 'no-cache')
+    sendFile(req, res, file, pathname.startsWith('/fonts/') ? 'max-age=604800' : 'no-cache')
   } catch (error) {
     if (!res.headersSent) json(res, error.status || 500, { error: error.status ? error.message : 'Something went wrong.' })
     if (!error.status) console.error(error)
@@ -126,6 +127,7 @@ try { await listen(FIRST_PORT) } catch (error) {
 
 machine.identify(engine.detectDevice())
 studio.refreshModels()
+studio.preload()
 
 const url = `http://127.0.0.1:${port}`
 console.log(`\n  Portable Image Studio is ready: ${url}\n  Keep this window open while you use it. Close it to stop.\n`)

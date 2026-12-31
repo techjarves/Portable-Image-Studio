@@ -67,6 +67,8 @@ test('a stopped download keeps its part and never looks installed', async () => 
 })
 
 test('a damaged file is never installed', { timeout: 60000 }, async () => {
+  const { retry } = await load('downloads.mjs')
+  retry.wait = 20
   const { startDownload } = await load('downloads.mjs')
   await assert.rejects(startDownload(model('damaged', '/file', '0'.repeat(64)), () => {}), /damaged/)
   assert.ok(!fs.existsSync(saved('damaged')))
@@ -107,4 +109,14 @@ test('the server answers only its own page', async () => {
     assert.equal(await status('/api/notice/clear', { ...type, Origin: url }, 'POST'), 200)
     assert.equal(await status('/..%2fserver%2fmain.mjs'), 404)
   } finally { child.kill() }
+})
+
+test('model loading is reported as one rising share of all its parts', async () => {
+  const { loadMeter } = await load('engine.mjs')
+  const seen = []
+  const read = loadMeter(part => seen.push(Math.round(part * 100)))
+  read('[I] Diffusion model weights: 4000.00 MiB --- a.cpp:1\n[I] Conditioner model weights: 5000.00 MiB\n[I] VAE weights: 1000.00 MiB\n')
+  read('\r  |####      | 100/200 - 542.69MB/s\u001b[K\r  |##########| 200/200 - 1.10GB/s\u001b[K\n[I] loading tensors completed, taking 4.65s\n')
+  read('\r  |#####     | 375/750 - 900.00MB/s\u001b[K\n[I] loading tensors completed\n[I] loading tensors completed\n')
+  assert.deepEqual(seen, [20, 40, 65, 90, 100])
 })

@@ -21,21 +21,31 @@ const fail = (message, status = 400) => { throw Object.assign(new Error(message)
 const describe = job => ({
   id: job.id, kind: job.kind, prompt: job.request?.prompt, width: job.request?.width, height: job.request?.height,
   modelId: job.model.id, stage: job.stage, step: job.step, steps: job.steps, index: job.index, count: job.count,
-  startedAt: job.startedAt, expectedMs: job.expectedMs ?? null, cancelling: job.controller.signal.aborted,
+  startedAt: job.startedAt, expectedMs: job.expectedMs ?? null, cancelling: job.controller.signal.aborted, part: job.part ?? null,
 })
 
 export const refreshModels = () => { models = allModels().map(publicModel) }
 
+// Loading ahead of time is not a job the page has to wait for, unless a picture is already waiting behind it.
+const current = () => {
+  if (active && active.kind !== 'load') return describe(active)
+  const next = queue[0]
+  if (!next || next.kind === 'load') return null
+  return { ...describe(next), stage: active ? 'loading' : 'preparing', part: active?.part ?? null }
+}
+
 export const snapshot = () => ({
   settings, models, notice, now: Date.now(),
   computer: { name: machine.gpuName, engine: engine.activeEngine || machine.preferredEngine || null },
-  job: active && describe(active), queue: queue.map(describe), download: downloadState(),
+  job: current(), queue: queue.map(describe),
+  loading: active?.kind === 'load' ? { modelId: active.model.id, part: active.part ?? 0 } : null, download: downloadState(),
 })
 
 const send = (type, data) => { for (const listener of listeners) listener(type, data) }
 const changed = () => send('state', snapshot())
 export function subscribe(listener) {
   listeners.add(listener)
+  preload()
   listener('state', snapshot())
   if (active?.preview) listener('preview', { id: active.id, image: active.preview })
   return () => listeners.delete(listener)
@@ -45,17 +55,32 @@ export function updateSettings(patch) {
   if (['system', 'light', 'dark'].includes(patch.theme)) settings.theme = patch.theme
   if (typeof patch.modelId === 'string' && findModel(patch.modelId)) settings.modelId = patch.modelId
   writeJson(settingsFile, settings)
+  preload()
   changed()
 }
 
 export const clearNotice = () => { notice = null; changed() }
 
 function enqueue(job) {
-  queue.push({ id: crypto.randomUUID(), controller: new AbortController(), stage: 'queued', step: null, steps: null, index: 0, ...job })
-  notice = null
+  queue.push({ id: crypto.randomUUID(), controller: new AbortController(), stage: 'queued', step: null, steps: null, index: 0, startedAt: Date.now(), ...job })
+  if (job.kind !== 'load') notice = null
   changed()
   run()
 }
+
+// Puts the chosen model in memory while the person is still writing, so the first picture starts at once.
+export function preload() {
+  const model = findModel(settings.modelId)
+  if (!listeners.size || !model || !models.find(item => item.id === model.id)?.installed) return
+  if (queue.some(job => job.kind !== 'load') || (active && active.kind !== 'load')) return
+  queue.length = 0
+  if (active) {
+    if (active.model.id === model.id && !active.controller.signal.aborted) return
+    active.controller.abort()
+  } else if (engine.isLoaded(model)) return
+  enqueue({ kind: 'load', model, count: 1 })
+}
+const dropOtherLoad = model => { if (active?.kind === 'load' && active.model.id !== model.id) active.controller.abort() }
 
 const whole = (value, low, high, fallback) => value === undefined || value === null || value === '' ? fallback
   : Number.isInteger(Number(value)) && value >= low && value <= high ? Number(value) : fail(`Choose a whole number from ${low} to ${high}.`)
@@ -72,6 +97,7 @@ export function requestPictures(input) {
   if (!photos.every(photo => /^data:image\/(png|jpeg);base64,/.test(photo))) fail('Use PNG or JPEG photos.')
   const mode = model.modes.find(item => item.id === input.mode) || model.modes.find(item => item.id === model.defaultMode)
   if (queue.length >= 20) fail('The queue is full.', 429)
+  dropOtherLoad(model)
   enqueue({
     kind: 'picture', model, count: whole(input.count, 1, 8, 1),
     request: { prompt, photos, mode: mode.id, width: size('width'), height: size('height'), steps: whole(input.steps, 1, 60, mode.steps), seed: whole(input.seed, 0, 2147483647, null) },
@@ -81,6 +107,7 @@ export function requestPictures(input) {
 export function requestTuning(modelId) {
   const model = findModel(modelId) || fail('Choose a model first.')
   if (!models.find(item => item.id === model.id)?.installed) fail('Download this model first.', 409)
+  dropOtherLoad(model)
   enqueue({ kind: 'tune', model, count: 1 })
 }
 
@@ -95,21 +122,29 @@ async function run() {
   if (active || !queue.length) return
   const job = active = queue.shift()
   const { signal } = job.controller
+  const loading = part => { if (Math.floor(part * 100) !== Math.floor((job.part ?? 0) * 100)) { job.part = part; changed() } }
   try {
     job.stage = engine.isLoaded(job.model) ? 'preparing' : 'loading'
     job.startedAt = Date.now()
     changed()
     if (job.kind === 'tune') {
-      const result = await engine.tune(job.model, signal, ({ index, count }) => { job.stage = 'tuning'; job.step = index; job.steps = count; changed() })
+      const result = await engine.tune(job.model, signal, ({ index = 0, count = null, part }) => {
+        const same = job.stage === 'tuning' && job.step === index && job.steps === count
+        Object.assign(job, { stage: 'tuning', step: index, steps: count })
+        if (part !== undefined) loading(part)
+        if (!same) changed()
+      })
       notice = { kind: 'tuned', ms: result.best.ms }
-    } else {
-      await engine.ensureModel(job.model, signal)
+    } else if (job.kind === 'load') await engine.ensureModel(job.model, signal, loading)
+    else {
+      await engine.ensureModel(job.model, signal, loading)
       for (job.index = 0; job.index < job.count; job.index++) await makePicture(job, signal)
     }
   } catch (error) {
     if (!error.cancelled) {
       console.error(error.message)
-      notice = { kind: 'error', code: error.code || 'engine', message: error.code && error.message.length < 300 ? error.message : engine.explain(error.message).message }
+      // A model that fails to load ahead of time is reported when a picture is asked for.
+      if (job.kind !== 'load') notice = { kind: 'error', code: error.code || 'engine', message: error.code && error.message.length < 300 ? error.message : engine.explain(error.message).message }
     }
   } finally {
     active = null
@@ -123,12 +158,22 @@ async function makePicture(job, signal) {
   const { photos, ...details } = job.request
   const seed = details.seed === null ? crypto.randomInt(2147483647) : (details.seed + job.index) % 2147483648
   const key = [engine.activeEngine, job.model.id, details.mode, details.steps, details.width, details.height, photos.length].join('|')
-  Object.assign(job, { startedAt: Date.now(), expectedMs: machine.expectedMs(key), stage: 'preparing', step: null, steps: details.steps, preview: null })
+  Object.assign(job, { startedAt: Date.now(), expectedMs: machine.expectedMs(key), stage: 'preparing', step: null, steps: details.steps, preview: null, part: null })
+  const prior = job.expectedMs
+  let firstStep = 0
   changed()
   const { png, ms } = await engine.generate(job.model, { ...details, seed, photos }, signal, progress => {
     if (progress.preview) { job.preview = progress.preview; send('preview', { id: job.id, image: progress.preview }) }
     if (progress.stage === job.stage && progress.step === job.step) return
     Object.assign(job, { stage: progress.stage, step: progress.step, steps: progress.steps ?? job.steps })
+    // From the second step on, the time left comes from this picture's own speed, plus a tenth for finishing it.
+    // The first step also reads the words and photos, so on its own it only guides a picture never timed before.
+    if (progress.stage === 'sampling' && job.step > 0) {
+      const elapsed = Date.now() - job.startedAt
+      firstStep ||= elapsed / job.step
+      const perStep = job.step > 1 ? (elapsed - firstStep) / (job.step - 1) : firstStep
+      if (job.step > 1 || !prior) job.expectedMs = Math.round(elapsed + perStep * (job.steps - job.step) + perStep * job.steps * .1)
+    }
     changed()
   })
   machine.recordTiming(key, ms)
@@ -143,7 +188,7 @@ export async function download(modelId) {
     startDownload(model, () => { resolve(); changed() }).then(resolve, error => {
       reject(error)
       if (!error.cancelled) notice = { kind: 'error', code: 'download', message: error.code === 'ENOSPC' ? 'The drive is full.' : `The download stopped. ${error.status ? error.message : 'Check the internet connection, then continue where it left off.'}` }
-    }).finally(() => { refreshModels(); changed() })
+    }).finally(() => { refreshModels(); preload(); changed() })
   })
 }
 export { cancelDownload }

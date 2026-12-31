@@ -10,9 +10,15 @@ Create and edit images on your own computer. One folder works on Windows, Linux 
    - **macOS:** open Terminal, type `bash `, drag `mac.sh` into the window and press Return
    - **Linux:** run `bash linux.sh` in a terminal
 3. The first start on each system downloads what that system needs. After that it works offline.
-4. Your browser opens. Download a model, describe a picture and choose Generate.
+4. Your browser opens. Download a model, describe a picture and press **Make it**. The words fill with the picture while it forms, then the sheet lifts to show it.
 
 Keep the terminal window open while you use the app. Close it to stop.
+
+## Using it
+
+- **Edit a photo:** drop, paste or add up to three photos, then say what to change. **Edit this** starts from a picture you made.
+- **Theme, number of pictures, steps and seed** are under Settings. The theme follows your computer until you choose one.
+- **Keyboard:** Ctrl or Cmd + Enter makes the picture, Esc switches between your words and the picture, left and right arrows move through your pictures.
 
 ## What your computer needs
 
@@ -48,7 +54,7 @@ One 1024 x 1024 picture with the model already loaded:
 | Apple M5 Pro, 24 GB | Qwen Image 2.1, Fine (8 steps) | 58 s |
 | Apple M5 Pro, 24 GB | Qwen Image 2.1, photo edit, Fast | 51 s |
 
-The first picture also loads the model, about 12 seconds more on that Mac.
+The model starts loading when the app opens, about 10 seconds on that Mac, and the app shows how far it is. A picture asked for sooner waits for it.
 
 ## Folders
 
@@ -63,7 +69,7 @@ The first picture also loads the model, about 12 seconds more on that Mac.
 
 - **Setup stopped:** start the launcher again. Downloads continue where they stopped.
 - **Repair on macOS or Linux:** `bash mac.sh --setup` or `bash linux.sh --setup`. On Windows, delete `runtime\windows\setup.json` and start again.
-- **Not enough memory:** choose a smaller size or close other apps that use the graphics card.
+- **Not enough memory:** choose FLUX.2 klein, or close other apps that use the graphics card.
 - **Engine details:** `runtime/<system>/engine.log`
 
 ## Privacy
@@ -72,4 +78,4 @@ Pictures, photos and prompts stay on your computer. The app goes online only to 
 
 ## Credits
 
-Image engine: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (MIT). Runs on [Node.js](https://nodejs.org). App license: see [LICENSE](LICENSE).
+Image engine: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (MIT). Runs on [Node.js](https://nodejs.org). Fonts: Dela Gothic One and Figtree (SIL Open Font License, see `app/ui/fonts/LICENSE.txt`). App license: see [LICENSE](LICENSE).

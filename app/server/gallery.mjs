@@ -1,16 +1,18 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { OUTPUTS, readJson, writeJson } from './paths.mjs'
+import { DATA, OUTPUTS, readJson, writeJson } from './paths.mjs'
 
 const TRASH = path.join(OUTPUTS, 'deleted')
+const THUMBS = path.join(DATA, 'thumbs')
 const VALID = /^[0-9]{8}-[0-9]{6}-[0-9]+(-[0-9]+)?\.png$/
 
 export const imagePath = name => VALID.test(name) ? path.join(OUTPUTS, name) : null
+export const thumbPath = name => VALID.test(name) ? path.join(THUMBS, `${name}.webp`) : null
 const sidecar = file => file.replace(/\.png$/, '.json')
 
 export function listImages() {
   return fs.readdirSync(OUTPUTS).filter(name => VALID.test(name)).sort().reverse()
-    .map(name => ({ prompt: '', ...readJson(sidecar(path.join(OUTPUTS, name)), {}), file: name }))
+    .map(name => ({ prompt: '', ...readJson(sidecar(path.join(OUTPUTS, name)), {}), file: name, thumb: fs.existsSync(thumbPath(name)) }))
 }
 
 export function saveImage(buffer, details) {
@@ -25,6 +27,15 @@ export function saveImage(buffer, details) {
   const saved = { ...details, created: now.toISOString() }
   writeJson(sidecar(file), saved)
   return { ...saved, file: name }
+}
+
+// The page draws small copies, because the server has no image tools of its own.
+export function saveThumb(name, data) {
+  const file = thumbPath(name)
+  const match = /^data:image\/(?:webp|png);base64,([A-Za-z0-9+/=]+)$/.exec(data || '')
+  if (!file || !match || match[1].length > 400000 || !fs.existsSync(path.join(OUTPUTS, name))) return
+  fs.mkdirSync(THUMBS, { recursive: true })
+  fs.writeFileSync(file, Buffer.from(match[1], 'base64'))
 }
 
 // Deleting moves the picture to outputs/deleted, so it can be undone.

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portable Image Studio</title>
+<link rel="icon" href="icon.svg">
+<link rel="preload" href="fonts/dela-gothic-one-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-view="write" data-page="words">
+<div class="stage" id="stage"><img id="picture" alt=""></div>
+
+<main class="sheet" id="sheet">
+  <header class="top">
+    <h1>Portable Image Studio</h1>
+    <div class="photos" id="photos" aria-label="Photos to edit"></div>
+    <button type="button" class="text" id="add-photo">Add a photo</button>
+    <button type="button" class="text back" id="back">Back</button>
+    <input type="file" id="photo-file" accept="image/*" multiple hidden>
+  </header>
+
+  <form id="form" class="page" data-name="words">
+    <div class="write" id="write">
+      <label class="hidden" for="prompt">Describe the picture</label>
+      <textarea id="prompt" spellcheck="false" autocomplete="off" maxlength="8000" autofocus></textarea>
+    </div>
+    <p class="notice" id="notice" role="alert" hidden></p>
+    <div class="bar">
+      <fieldset class="choice" id="shape"><legend class="hidden">Shape</legend></fieldset>
+      <fieldset class="choice" id="quality"><legend class="hidden">Quality</legend></fieldset>
+      <button type="button" class="text" id="model"></button>
+      <button type="button" class="text" id="more">Settings</button>
+      <p class="status" id="status"></p>
+      <p class="hidden" id="spoken" role="status"></p>
+      <button class="go" id="go">Make it</button>
+    </div>
+  </form>
+
+  <section class="page" data-name="models" aria-labelledby="models-title">
+    <h2 id="models-title">Models</h2>
+    <div id="models"></div>
+    <p class="note">Models are saved in the <code>models</code> folder and shared by Windows, Linux and Mac. Put your own model files in <code>models/custom</code>. <button type="button" class="text" id="refresh">Look again</button></p>
+  </section>
+
+  <section class="page" data-name="settings" aria-labelledby="settings-title">
+    <h2 id="settings-title">Settings</h2>
+    <div class="settings">
+      <fieldset class="choice" id="theme"><legend>Theme</legend></fieldset>
+      <fieldset class="choice" id="count"><legend>Pictures each time</legend></fieldset>
+      <label>Steps<input id="steps" inputmode="numeric" placeholder="Automatic"><small>More steps take longer.</small></label>
+      <label>Seed<input id="seed" inputmode="numeric" placeholder="New each time"><small>The same seed, words and settings repeat a picture.</small></label>
+      <div><b>This computer</b><p id="computer"></p><button type="button" class="line" id="tune">Find the fastest settings</button></div>
+      <div><b>Your pictures</b><p>Saved in the <code>outputs</code> folder.</p><button type="button" class="line" id="open-folder">Open the folder</button></div>
+    </div>
+  </section>
+
+  <section class="page" data-name="all" aria-labelledby="all-title">
+    <h2 id="all-title">All pictures</h2>
+    <div class="all" id="all"></div>
+  </section>
+
+  <div class="mask" id="mask" aria-hidden="true"><div id="letters"></div></div>
+  <div class="progress" id="progress" aria-hidden="true"></div>
+</main>
+
+<div class="strip" id="strip" tabindex="-1">
+  <button type="button" class="pull" id="pull" title="Change these words"><span id="caption"></span></button>
+  <div class="acts">
+    <button type="button" class="text" id="edit">Edit this</button>
+    <a class="text" id="save" download>Save</a>
+    <button type="button" class="text" id="remove">Delete</button>
+    <button type="button" class="go" id="again">Change words</button>
+  </div>
+</div>
+
+<nav class="rail" id="rail" aria-label="Past pictures"></nav>
+<p class="toast" id="toast" role="status" hidden></p>
+<div class="drop" aria-hidden="true">Drop to edit this photo</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
