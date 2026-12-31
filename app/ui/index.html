@@ -50,13 +50,12 @@
 
 <div class="sheet" id="sheet">
   <header class="top">
-    <button type="button" class="to-home" id="page-home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+    <button type="button" class="shut return" id="back" aria-label="Back" title="Back"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
     <div class="titles"><b id="where">Portable Image Studio</b><small id="total"></small></div>
     <div class="layouts" role="group" aria-label="Layout">
       <button type="button" data-layout="cards" aria-label="Cards" title="Cards"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/></svg></button>
       <button type="button" data-layout="list" aria-label="List" title="List"><svg viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10M5 6h.01M5 12h.01M5 18h.01"/></svg></button>
     </div>
-    <button type="button" class="shut" id="back" aria-label="Back" title="Back"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </header>
 
   <section class="page" data-name="models" aria-labelledby="models-title">
@@ -101,7 +100,7 @@
 </div>
 
 <section class="viewer" id="viewer" tabindex="-1" aria-label="Open picture">
-  <button type="button" class="to-home" id="to-home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+  <button type="button" class="shut return" id="leave" aria-label="Back" title="Back"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
   <div class="view" id="view">
     <img id="picture" alt="">
     <div class="about" id="about">
@@ -116,7 +115,6 @@
   </div>
   <aside class="rail" id="rail" aria-label="Your pictures">
     <header>
-      <button type="button" class="shut" id="leave" aria-label="Back" title="Back"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
       <b id="place"></b>
       <button type="button" class="every" id="every">See all</button>
     </header>

@@ -42,10 +42,10 @@ function layout() {
     }
   }
   fit(tall)
-  // The Home button sits beside a narrow picture. A wide one starts below it.
-  const home = $('to-home'), beside = home.offsetWidth + 16
-  if (getComputedStyle(home).position === 'absolute' && (room - width) / 2 < beside) {
-    const taken = home.offsetHeight + 16
+  // The back button sits beside a narrow picture. A wide one starts below it.
+  const back = $('leave'), beside = back.offsetWidth + 16
+  if (getComputedStyle(back).position === 'absolute' && (room - width) / 2 < beside) {
+    const taken = back.offsetHeight + 16
     view.style.paddingTop = `${top + taken}px`
     fit(tall - taken)
   }
@@ -82,7 +82,7 @@ function setPage(page) {
   picked.clear()
   $('where').textContent = { all: 'All pictures', models: 'Models', settings: 'Settings' }[page] || ''
   if (body.dataset.view !== 'write') setView('write')
-  if (page === 'words') { fit(); focusPrompt() } else $(page === 'all' ? 'back' : 'page-home').focus()
+  if (page === 'words') { fit(); focusPrompt() } else $('back').focus()
   if (page === 'all') {
     // Coming back shows the same pictures at the same place.
     if (!returning) { $('find').value = ''; allTop = 0 }
@@ -638,7 +638,6 @@ for (const button of document.querySelectorAll('.layouts button')) button.onclic
 setLayout(localStorage.getItem('layout') === 'list' ? 'list' : 'cards')
 $('back').onclick = $('leave').onclick = goBack
 $('every').onclick = () => setPage('all')
-$('to-home').onclick = $('page-home').onclick = () => setPage('words')
 $('add-photo').onclick = () => $('photo-file').click()
 $('photo-file').onchange = guard(async event => { const files = [...event.target.files]; event.target.value = ''; await addPhotos(files) })
 $('refresh').onclick = guard(() => post('models/refresh'))
@@ -780,7 +779,8 @@ function connect() {
     applyMode(); drawControls(); drawModels()
     const { notice } = state
     if (notice && JSON.stringify(notice) !== JSON.stringify(before?.notice)) {
-      if (notice.kind === 'tuned') showToast(7000, `Fastest settings saved: ${spoken(notice.ms / 1000)} a picture.`); else { if (body.dataset.page !== 'words') setPage('words'); showNotice(notice.message) }
+      // Old news after a refresh, so it only shows when it has just happened.
+      if (notice.kind === 'tuned') before && showToast(7000, `Fastest settings saved: ${spoken(notice.ms / 1000)} a picture.`); else { if (body.dataset.page !== 'words') setPage('words'); showNotice(notice.message) }
     }
     // A stopped picture leaves its unfinished preview behind.
     if (before?.job && !state.job && activePreview && !arriving) { activePreview = null; drawNew() }
