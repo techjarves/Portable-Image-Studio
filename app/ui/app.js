@@ -150,13 +150,17 @@ async function sharpen(image) {
   try { await full.decode(); view.src = url } catch { delete view.dataset.full }
 }
 const places = new WeakMap()
-function drawDeck() {
+function deckSize() {
   // The cards leave some air above and below, except in a short window, where they need all the height.
   const room = deck.clientHeight, height = Math.min(Math.max(room * .87, Math.min(room, 340)), innerWidth * .9, 600), width = height * .76, gap = innerWidth < 720 ? 14 : 28, side = .8
+  return { height, width, gap, side, reach: Math.ceil((innerWidth / 2 - width / 2) / (width * side + gap)) + 1 }
+}
+function drawDeck() {
+  const { height, width, gap, side, reach } = deckSize()
   if (height <= 0) return
+  if (rolling) { cancelAnimationFrame(rolling); rolling = 0; for (const node of deck.children) node.style.transition = '' }
   if (!images.includes(centreCard)) centreCard = null
   const list = [null, ...images], total = list.length, middle = list.indexOf(centreCard)
-  const reach = Math.ceil((innerWidth / 2 - width / 2) / (width * side + gap)) + 1
   deck.style.setProperty('--w', `${width}px`); deck.style.setProperty('--h', `${height}px`)
   const wanted = new Set(), front = cardFor(centreCard), shift = front.isConnected ? -places.get(front) : 0
   list.forEach((image, index) => {
@@ -188,6 +192,38 @@ function moveDeck(steps) {
   centreCard = list[((list.indexOf(centreCard) + steps) % list.length + list.length) % list.length]
   drawDeck()
   if (hadFocus) cardFor(centreCard).focus({ preventScroll: true })
+}
+// Rolls the row back to the first card, the shorter way round. A long row skips the cards in between,
+// so it takes about as long from picture 100 as from picture 10.
+let rolling = 0
+function rollHome() {
+  const { height, width, gap, side, reach } = deckSize(), list = [null, ...images], total = list.length, middle = list.indexOf(centreCard)
+  centreCard = null
+  if (middle < 1 || height <= 0 || calm.matches) return drawDeck()
+  const way = middle <= total / 2 ? 1 : -1, distance = way > 0 ? middle : total - middle, steps = Math.min(distance, reach * 2 + 1)
+  drawDeck()
+  // Counted from the first card: the near half of the trip shows its neighbours, the far half those of the card you were on.
+  const at = slot => list[((slot <= steps / 2 ? slot * way : middle + (slot - steps) * way) % total + total) % total]
+  const length = 450 + steps * 60, start = performance.now()
+  const frame = now => {
+    const part = Math.min(1, Math.max(0, (now - start) / length)), eased = part < .5 ? 4 * part ** 3 : 1 - (2 - 2 * part) ** 3 / 2, here = steps * (1 - eased)
+    if (part === 1) return drawDeck()
+    const slots = [], shown = new Set()
+    for (let slot = Math.ceil(here - reach - 1); slot <= here + reach + 1; slot++) slots.push(slot)
+    for (const slot of slots.sort((a, b) => Math.abs(a - here) - Math.abs(b - here))) {
+      const node = cardFor(at(slot)), away = (slot - here) * way, far = Math.abs(away)
+      if (shown.has(node)) continue
+      shown.add(node); places.set(node, Math.round(away))
+      const x = Math.sign(away) * (Math.min(far, 1) * (width / 2 + gap + width * side / 2) + Math.max(far - 1, 0) * (width * side + gap))
+      node.style.transition = 'none'
+      node.style.transform = `translate(-50%, -50%) translateX(${x}px) scale(${1 - (1 - side) * Math.min(far, 1)})`
+      node.classList.toggle('on', node === newCard)
+      if (!node.isConnected) deck.append(node)
+    }
+    for (const node of [...deck.children]) if (!shown.has(node)) node.remove()
+    rolling = requestAnimationFrame(frame)
+  }
+  frame(start)
 }
 let dragged = false
 function pickCard(image) {
@@ -632,8 +668,8 @@ deck.addEventListener('wheel', event => {
 }, { passive: true })
 new ResizeObserver(() => { body.classList.add('still'); drawDeck(); requestAnimationFrame(() => body.classList.remove('still')) }).observe(deck)
 $('see-all').onclick = () => setPage('all')
-// However far along the row you are, this goes straight back to the first card. On a touch screen it leaves the keyboard closed.
-$('to-new').onclick = () => { centreCard = null; drawDeck(); if (matchMedia('(pointer: fine)').matches) prompt.focus(); else newCard.focus({ preventScroll: true }) }
+// However far along the row you are, this rolls back to the first card. On a touch screen it leaves the keyboard closed.
+$('to-new').onclick = () => { rollHome(); if (matchMedia('(pointer: fine)').matches) prompt.focus(); else newCard.focus({ preventScroll: true }) }
 $('model').onclick = () => setPage('models')
 $('load').onclick = guard(() => post('settings', { modelId: model().id }))
 $('unload').onclick = () => { $('sure-title').textContent = `${$('unload').title}?`; $('sure').returnValue = ''; $('sure').showModal() }
