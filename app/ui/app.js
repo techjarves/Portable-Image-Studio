@@ -80,7 +80,7 @@ function setPage(page) {
   const returning = trail.includes(page)
   body.dataset.page = page
   picked.clear()
-  $('where').textContent = { all: 'All pictures', models: 'Models', settings: 'Settings' }[page] || ''
+  $('where').textContent = { all: 'Library', models: 'Models', settings: 'Settings' }[page] || ''
   if (body.dataset.view !== 'write') setView('write')
   if (page === 'words') { fit(); focusPrompt() } else $('back').focus()
   if (page === 'all') {
@@ -186,7 +186,6 @@ function drawDeck() {
   // Halfway between the cards and the box.
   deck.parentNode.style.setProperty('--lift', `${((deck.clientHeight - height) / 2 - ($('form').offsetTop - deck.offsetTop - deck.clientHeight)) / 2}px`)
   $('see-all').hidden = !images.length
-  $('see-all').textContent = images.length === 1 ? 'Your picture' : `All ${images.length} pictures`
   drawGlow()
 }
 function moveDeck(steps) {
