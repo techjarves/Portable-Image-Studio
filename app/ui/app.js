@@ -151,7 +151,7 @@ async function sharpen(image) {
 }
 const places = new WeakMap()
 function deckSize() {
-  // The cards leave some air above and below. The New picture button sits in it.
+  // The cards leave some air above and below. The Back to first button sits in it.
   const room = deck.clientHeight, height = Math.min(room * .87, room - 56, innerWidth * .9, 600), width = height * .76, gap = innerWidth < 720 ? 14 : 28, side = .8
   return { height, width, gap, side, reach: Math.ceil((innerWidth / 2 - width / 2) / (width * side + gap)) + 1 }
 }

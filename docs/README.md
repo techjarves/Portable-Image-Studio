@@ -19,7 +19,7 @@ Keep the terminal window open while you use the app. Close it to stop.
 - **Edit a photo:** drop, paste or add up to three photos, then say what to change. **Edit this** starts from a picture you made.
 - **Theme, number of pictures, steps and seed** are under Settings. The theme follows your computer until you choose one.
 - **All pictures:** the All link at the top opens every picture. Type a word in the box at the bottom to find pictures made with it. Point at one to edit, save or delete it. The two buttons at the top switch between cards and a list. Tick pictures to download or delete several at once; several pictures download as one zip file.
-- **Keyboard:** Enter makes the picture, Shift + Enter starts a new line, Esc switches between the home screen and the picture, the arrow keys move through your pictures. **New picture** under the cards rolls straight back to the first card. Back always returns to the screen you came from.
+- **Keyboard:** Enter makes the picture, Shift + Enter starts a new line, Esc switches between the home screen and the picture, the arrow keys move through your pictures. **Back to first** under the cards rolls straight back to the first card. Back always returns to the screen you came from.
 
 ## What your computer needs
 
