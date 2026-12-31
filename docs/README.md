@@ -18,6 +18,7 @@ Keep the terminal window open while you use the app. Close it to stop.
 
 - **Edit a photo:** drop, paste or add up to three photos, then say what to change. **Edit this** starts from a picture you made.
 - **Theme, number of pictures, steps and seed** are under Settings. The theme follows your computer until you choose one.
+- **All pictures:** the round All button opens every picture. Type a word to find pictures made with it. Point at one to edit, save or delete it.
 - **Keyboard:** Ctrl or Cmd + Enter makes the picture, Esc switches between your words and the picture, left and right arrows move through your pictures.
 
 ## What your computer needs

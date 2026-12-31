@@ -95,7 +95,7 @@ function setPage(page) {
   body.dataset.page = page
   if (body.dataset.view !== 'write') setView('write')
   if (page === 'words') { fit(); prompt.focus({ preventScroll: true }) } else $('back').focus()
-  if (page === 'all') drawAll()
+  if (page === 'all') { $('find').value = ''; drawAll(); $('find').closest('.page').scrollTop = 0; if (matchMedia('(hover: hover)').matches) $('find').focus({ preventScroll: true }) }
 }
 
 const placeholder = () => photos.length ? 'say what to change' : 'say what you want to see'
@@ -167,6 +167,7 @@ function drawControls() {
   choices('count', [1, 2, 4].map(n => [n, String(n)]), form.count, value => { form.count = value; saveDraft(); drawControls() })
   $('model').textContent = current.name
   $('edit').hidden = !current.canEdit
+  $('all').classList.toggle('noedit', !current.canEdit)
   $('add-photo').hidden = !current.canEdit || photos.length >= current.maxPhotos
   $('computer').textContent = [state.computer.name, { cuda: 'NVIDIA CUDA', vulkan: 'Vulkan', metal: 'Apple Metal', cpu: 'processor only' }[state.computer.engine]].filter(Boolean).join(', ')
   $('tune').disabled = !!state.job
@@ -265,16 +266,20 @@ function showNotice(message) {
 
 // ── Pictures ──
 
-const small = image => `${image.thumb ? '/thumbs/' : '/images/'}${image.file}`
+const small = image => image.thumb ? `/thumbs/${image.file}?800` : `/images/${image.file}`
 async function makeThumb(image) {
   const full = new Image()
   full.src = `/images/${image.file}`
   await full.decode()
-  const width = 320, canvas = make('canvas', { width, height: Math.round(width * full.naturalHeight / full.naturalWidth) })
+  const { naturalWidth: w, naturalHeight: h } = full, scale = Math.min(1, 800 / w, 900 / h)
+  const canvas = make('canvas', { width: Math.round(w * scale), height: Math.round(h * scale) })
   const context = canvas.getContext('2d')
   context.imageSmoothingQuality = 'high'
   context.drawImage(full, 0, 0, canvas.width, canvas.height)
-  await post('images/thumb', { file: image.file, data: canvas.toDataURL('image/webp', .8) })
+  const data = canvas.toDataURL('image/webp', .78)
+  // A browser that cannot write WebP gives a much larger PNG, so it keeps using the full picture.
+  if (!data.startsWith('data:image/webp') || data.length > 390000) return
+  await post('images/thumb', { file: image.file, data })
   image.thumb = true
 }
 
@@ -335,9 +340,67 @@ function centre(smooth = centred !== null) {
   const middle = parseFloat(style.paddingLeft) + index * (size + parseFloat(style.columnGap)) + big / 2
   row.scrollTo({ left: middle - row.clientWidth / 2, behavior: smooth && !calm.matches ? 'smooth' : 'instant' })
 }
-function drawAll() {
-  $('all').replaceChildren(...(images.length ? images.map(image => { const ratio = (image.width || 1) / (image.height || 1); const node = make('button', { type: 'button', ariaLabel: `Show: ${image.prompt}`, title: image.prompt, onclick: () => openImage(image) }, make('img', { src: small(image), loading: 'lazy', alt: '' })); node.style.flex = `${ratio} 1 ${ratio * 190}px`; node.style.aspectRatio = ratio; return node }) : [make('p', { textContent: 'Pictures you make appear here.' })]))
+
+const tiles = new WeakMap()
+function tileFor(image) {
+  if (tiles.has(image)) return tiles.get(image)
+  const words = image.prompt || image.file
+  const view = make('img', { alt: '', loading: 'lazy', decoding: 'async' })
+  const node = make('div', { className: 'tile' },
+    make('button', { type: 'button', className: 'show', ariaLabel: `Show: ${words}`, onclick: () => openImage(image) }, view),
+    make('div', { className: 'tag' }, make('b', { textContent: words, title: words }), make('div', {},
+      make('button', { type: 'button', className: 'text change', textContent: 'Edit this', onclick: guard(() => editImage(image)) }),
+      make('a', { className: 'text', textContent: 'Save', href: `/images/${image.file}`, download: image.file }),
+      make('button', { type: 'button', className: 'text', textContent: 'Delete', onclick: guard(() => removeImage(image)) }))))
+  tiles.set(image, node)
+  return node
 }
+// Splits pictures into rows of about the wanted height. Every row, the last one too, fills the width.
+function rowsOf(list, width, height) {
+  const ratio = image => (image.width || 1) / (image.height || 1)
+  const total = list.reduce((sum, image) => sum + ratio(image), 0)
+  const count = Math.min(list.length, Math.max(1, Math.round(total * height / width))), rows = []
+  let row = [], used = 0
+  list.forEach((image, index) => {
+    row.push(image); used += ratio(image)
+    const left = list.length - index - 1, need = count - rows.length - 1
+    if (need > 0 && (left === need || used >= total / count * (rows.length + 1) - ratio(image) * .45)) { rows.push(row); row = [] }
+  })
+  if (row.length) rows.push(row)
+  return rows.map(items => ({ items: items.map(image => [image, ratio(image)]), ratio: items.reduce((sum, image) => sum + ratio(image), 0) }))
+}
+const GAP = 4
+function matches() {
+  const words = $('find').value.toLowerCase().split(/\s+/).filter(Boolean)
+  return images.filter(image => { const text = (image.prompt || image.file).toLowerCase(); return words.every(word => text.includes(word)) })
+}
+function drawAll() {
+  const wall = $('all'), width = wall.clientWidth, list = matches(), searching = $('find').value.trim()
+  if (body.dataset.page !== 'all' || !width) return
+  $('found').replaceChildren(searching ? `${list.length} of ${images.length}` : `${images.length || ''}`, ...(!searching && images.length > 1 ? [make('span', { textContent: '. Type to find one' })] : []))
+  const nodes = new Set(images.map(tileFor)), hits = new Set(list)
+  for (const node of [...wall.children]) if (!nodes.has(node)) node.remove()
+  images.forEach((image, index) => { const node = tileFor(image); if (wall.children[index] !== node) wall.insertBefore(node, wall.children[index] || null); node.classList.toggle('off', !hits.has(image)) })
+  if (!list.length) wall.append(make('p', { textContent: images.length ? 'No pictures with those words.' : 'Pictures you make appear here.' }))
+  const room = innerHeight - 116, height = width < 700 ? 150 : list.length <= 4 ? room * .8 : list.length <= 10 ? 330 : 255
+  let top = 0
+  for (const row of rowsOf(list, width, height)) {
+    const full = (width - GAP * (row.items.length - 1)) / row.ratio
+    // A tall picture on its own stays whole on the screen instead of filling the width.
+    const tall = row.ratio < 1.3 ? Math.min(room, full) : full
+    let left = 0
+    for (const [image, ratio] of row.items) {
+      const node = tileFor(image), wide = tall * ratio, view = node.querySelector('img')
+      Object.assign(node.style, { left: `${left}px`, top: `${top}px`, width: `${wide}px`, height: `${tall}px` })
+      const source = wide * devicePixelRatio > 1600 ? `/images/${image.file}` : small(image)
+      if (!view.src || (!view.src.includes('/images/') && source.startsWith('/images/'))) view.src = source
+      left += wide + GAP
+    }
+    top += tall + GAP
+  }
+  wall.style.height = list.length ? `${top - GAP}px` : ''
+}
+
 async function openImage(image, lift = true) {
   shown = image
   $('caption').textContent = image.prompt || image.file
@@ -422,15 +485,33 @@ $('tune').onclick = guard(async () => { await post('tune', { modelId: model().id
 $('open-folder').onclick = guard(() => post('open-pictures'))
 for (const id of ['steps', 'seed']) { $(id).value = form[id]; $(id).oninput = () => { $(id).value = $(id).value.replace(/\D/g, ''); form[id] = $(id).value; saveDraft() } }
 $('again').onclick = $('pull').onclick = () => { if (shown?.prompt) { prompt.value = shown.prompt; saveDraft() } setView('write'); fit(); prompt.setSelectionRange(prompt.value.length, prompt.value.length) }
-$('edit').onclick = guard(async () => { const image = shown; photos = []; prompt.value = ''; saveDraft(); await addPhotos([await (await fetch(`/images/${image.file}`)).blob()]) })
-$('remove').onclick = guard(async () => {
-  const image = shown, index = images.indexOf(image)
+async function editImage(image) { photos = []; prompt.value = ''; saveDraft(); await addPhotos([await (await fetch(`/images/${image.file}`)).blob()]) }
+async function removeImage(image) {
+  const index = images.indexOf(image), fromAll = body.dataset.page === 'all'
   await post('images/delete', { file: image.file })
   images.splice(index, 1)
   const next = images[Math.min(index, images.length - 1)]
-  if (next) await openImage(next); else { shown = null; drawRail(); await showPicture(FIRST); setView('write') }
-  showToast(9000, 'Picture deleted.', make('button', { type: 'button', className: 'text', textContent: 'Undo', onclick: guard(async () => { $('toast').hidden = true; await post('images/restore', { file: image.file }); images.splice(index, 0, image); await openImage(image) }) }))
+  if (image !== shown) drawRail()
+  else if (next) await openImage(next, !fromAll)
+  else { shown = null; drawRail(); await showPicture(FIRST); if (!fromAll) setView('write') }
+  if (fromAll) { drawAll(); $('find').focus({ preventScroll: true }) }
+  showToast(9000, 'Picture deleted.', make('button', { type: 'button', className: 'text', textContent: 'Undo', onclick: guard(async () => {
+    $('toast').hidden = true
+    await post('images/restore', { file: image.file })
+    images.splice(index, 0, image)
+    if (body.dataset.page === 'all') { drawRail(); drawAll(); if (!shown) await openImage(image, false) } else await openImage(image)
+  }) }))
+}
+$('edit').onclick = guard(() => editImage(shown))
+$('remove').onclick = guard(() => removeImage(shown))
+$('find').addEventListener('input', () => { drawAll(); $('find').closest('.page').scrollTop = 0 })
+$('find').addEventListener('keydown', event => {
+  if (event.key === 'Enter') { event.preventDefault(); const [first] = matches(); if (first && $('find').value.trim()) openImage(first) }
+  // The first Esc clears the words, the next one leaves the page.
+  if (event.key === 'Escape' && $('find').value) { event.stopPropagation(); $('find').value = ''; drawAll() }
 })
+let wallWidth = 0
+new ResizeObserver(() => { if ($('all').clientWidth !== wallWidth) { wallWidth = $('all').clientWidth; drawAll() } }).observe($('all'))
 
 addEventListener('keydown', event => {
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && body.dataset.page === 'words' && body.dataset.view === 'write' && !state?.job) { event.preventDefault(); submit() }
@@ -480,6 +561,7 @@ function connect() {
     activePreview = null
     images.unshift(image)
     openImage(image, prompt.value === sentPrompt && body.dataset.page === 'words')
+    drawAll()
     makeThumb(image).catch(() => {})
   })
   events.onopen = () => { offline = false; tick() }

@@ -81,7 +81,8 @@ textarea:focus-visible { outline: 0 }
 .notice { margin: 4px var(--edge) 0; color: var(--bad); font-weight: 700; max-width: 75ch }
 
 .page:not(form) { padding: 24px var(--edge) 48px; overflow: auto; min-height: 0 }
-h2 { width: fit-content; max-width: 100%; color: transparent; background: linear-gradient(color-mix(in srgb, var(--veil-ink) calc(var(--title-veil) * 100%), transparent) 0 0), var(--shown) center 35% / cover, var(--shown) center 35% / cover; background-blend-mode: normal, var(--title-blend), normal; -webkit-background-clip: text; background-clip: text; font: 900 clamp(44px, 9vw, 128px)/1.36 "Dela Gothic One", system-ui, sans-serif; font-synthesis: none; letter-spacing: -.035em; margin-bottom: 24px }
+h2, .find { color: transparent; background: linear-gradient(color-mix(in srgb, var(--veil-ink) calc(var(--title-veil) * 100%), transparent) 0 0), var(--shown) center 35% / cover, var(--shown) center 35% / cover; background-blend-mode: normal, var(--title-blend), normal; -webkit-background-clip: text; background-clip: text; font: 900 clamp(44px, 9vw, 128px)/1.36 "Dela Gothic One", system-ui, sans-serif; font-synthesis: none; letter-spacing: -.035em }
+h2 { width: fit-content; max-width: 100%; margin-bottom: 24px }
 .model { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 40px; align-items: center; padding: 24px 0; border-top: 2px solid var(--line) }
 .model h3 { font-size: 27px; line-height: 1.15; font-weight: 700 }
 .model p { max-width: 65ch } .model .rule { color: var(--soft) } .model .rule b { color: var(--ink) }
@@ -98,9 +99,21 @@ progress::-webkit-progress-bar { background: color-mix(in oklab, var(--line) 50%
 .settings input[inputmode] { display: block; width: 100%; margin: 8px 0 6px; padding: 11px 14px; background: var(--field); border: 2px solid var(--line); border-radius: 8px; font-weight: 500 }
 .settings input::placeholder { color: var(--soft); opacity: 1 }
 .settings small { font-size: 15px; font-weight: 500; color: var(--soft) } .settings p { margin-bottom: 14px }
-.all { display: flex; flex-wrap: wrap; gap: 10px } .all:has(button)::after { content: ""; flex: 1000 1 0 }
-.all button { min-width: 0 } .all img { width: 100%; height: 100%; object-fit: cover; display: block }
-.all button:hover img { filter: brightness(1.12) }
+/* All pictures: the title is the search box, and rows of pictures run from edge to edge. */
+[data-page="all"] .top { position: absolute; right: 0; top: 0; z-index: 4; min-height: 0; padding: 0 var(--edge) 0 0; height: 116px } [data-page="all"] .top h1 { display: none }
+.page[data-name="all"] { padding: 0 }
+.seek { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 28px; height: 116px; padding: 0 calc(var(--edge) + 80px) 0 var(--edge); background: var(--sheet); transition: background-color .6s }
+.find { flex: 1; min-width: 0; border: 0; border-radius: 0; padding: 0; outline: 0; font-size: 84px; line-height: 1.3; caret-color: var(--act); text-overflow: ellipsis } .find::placeholder { color: transparent; opacity: 1 }
+.seek p { font-weight: 700; color: var(--soft); white-space: nowrap }
+.all { position: relative; overflow: hidden } .all > p { padding: 8px var(--edge) }
+.tile { position: absolute; overflow: hidden; background: var(--field); transition: left .5s var(--ease), top .5s var(--ease), width .5s var(--ease), height .5s var(--ease), opacity .25s, visibility .25s }
+.tile.off { opacity: 0; visibility: hidden }
+.show { display: block; width: 100%; height: 100% } .show img { display: block; width: 100%; height: 100%; object-fit: cover } .show:focus-visible { outline-offset: -4px; border-radius: 0 }
+.tag { position: absolute; inset: auto 0 0; padding: 11px 16px 9px; background: var(--sheet); transform: translateY(101%); visibility: hidden; transition: transform .35s var(--ease), background-color .6s, visibility 0s .35s }
+.tile:has(:focus-visible) .tag { transform: none; visibility: visible; transition: transform .35s var(--ease) }
+@media (hover: hover) { .tile:hover .tag { transform: none; visibility: visible; transition: transform .35s var(--ease) } }
+.tag b { display: block; font: 900 16px/1.35 "Dela Gothic One", system-ui, sans-serif; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.tag div { display: flex; flex-wrap: wrap; gap: 0 18px; font-size: 16px } .noedit .tag .change { display: none }
 
 .strip { position: fixed; inset: 0 0 auto; display: flex; align-items: center; gap: 28px; background: var(--sheet); padding: 12px var(--edge); transform: translateY(-105%); visibility: hidden; transition: transform .7s var(--ease), background-color .6s, visibility 0s .7s }
 [data-view="picture"] .strip { transform: none; visibility: visible; transition: transform .7s .25s var(--ease), background-color .6s }
@@ -134,8 +147,9 @@ body:not([data-page="words"]) .rail { visibility: hidden }
   .model { grid-template-columns: 1fr } .model .do { grid-column: 1; grid-row: auto; text-align: left; margin-top: 8px }
   .rail { --dot: 54px; --big: 84px; --all: 64px; bottom: 6px; right: 0 } .rail .every { font-size: 14px }
   .toast { bottom: 122px }
+  .seek, [data-page="all"] .top { height: 84px } .seek { gap: 14px; padding-right: calc(var(--edge) + 54px) } .find { font-size: clamp(28px, 8vw, 64px) }
 }
-@media (max-width: 520px) { body { font-size: 16px } .rail { max-width: 100vw; padding-left: var(--edge) } textarea { height: 34dvh } #go { font-size: 18px; padding: 11px 20px } .choice label { padding: 7px 11px } .bar .choice:first-child { margin-left: -11px } .acts { gap: 12px } .acts .go { padding: 9px 15px; font-size: 16px } }
+@media (max-width: 520px) { body { font-size: 16px } .seek span { display: none } .rail { max-width: 100vw; padding-left: var(--edge) } textarea { height: 34dvh } #go { font-size: 18px; padding: 11px 20px } .choice label { padding: 7px 11px } .bar .choice:first-child { margin-left: -11px } .acts { gap: 12px } .acts .go { padding: 9px 15px; font-size: 16px } }
 @media (max-height: 620px) { textarea { height: max(84px, calc(100dvh - 330px)) } .rail { --dot: 48px; --big: 70px; bottom: 2px } .toast { bottom: 100px } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important } }
-@media (forced-colors: active) { .mask { display: none } textarea { color: CanvasText } h2 { color: CanvasText; background: none } .choice label:has(:checked) { outline: 3px solid Highlight } }
+@media (forced-colors: active) { .mask { display: none } textarea { color: CanvasText } h2, .find, .find::placeholder { color: CanvasText; background: none } .choice label:has(:checked) { outline: 3px solid Highlight } }
