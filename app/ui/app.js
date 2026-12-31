@@ -74,6 +74,7 @@ function setView(view) {
 }
 function setPage(page) {
   body.dataset.page = page
+  picked.clear()
   $('where').textContent = page === 'all' ? 'All pictures' : 'Portable Image Studio'
   if (body.dataset.view !== 'write') setView('write')
   if (page === 'words') { fit(); focusPrompt() } else $('back').focus()
@@ -475,13 +476,15 @@ function centre(smooth = centred !== null) {
   row.scrollTo({ left: middle - row.clientWidth / 2, behavior: smooth && !calm.matches ? 'smooth' : 'instant' })
 }
 
-const tiles = new WeakMap()
+const tiles = new WeakMap(), picked = new Set()
+let lastPicked = null
 function tileFor(image) {
   if (tiles.has(image)) return tiles.get(image)
   const words = image.prompt || image.file
   const view = make('img', { alt: '', loading: 'lazy', decoding: 'async' })
   const node = make('div', { className: 'tile' },
-    make('button', { type: 'button', className: 'show', ariaLabel: `Show: ${words}`, onclick: () => openImage(image) }, view),
+    make('button', { type: 'button', className: 'show', ariaLabel: `Show: ${words}`, onclick: event => picked.size ? pick(image, !picked.has(image), event.shiftKey) : openImage(image) }, view),
+    make('label', { className: 'pick' }, make('input', { type: 'checkbox', ariaLabel: `Select: ${words}`, onclick: event => pick(image, event.target.checked, event.shiftKey) })),
     make('div', { className: 'tag' }, make('b', { textContent: words }), make('time', {}), make('div', {},
       make('button', { type: 'button', className: 'change', textContent: 'Edit this', onclick: guard(() => editImage(image)) }),
       make('a', { textContent: 'Save', href: `/images/${image.file}`, download: image.file }),
@@ -515,6 +518,7 @@ function drawAll() {
   for (const node of [...wall.children]) if (!nodes.has(node)) node.remove()
   list.forEach((image, index) => { const node = tileFor(image); if (wall.children[index] !== node) wall.insertBefore(node, wall.children[index] || null) })
   $('heads').hidden = !list.length
+  drawPicked()
   if (!list.length) return wall.append(make('p', { textContent: images.length ? 'No pictures with those words.' : 'Pictures you make appear here.' }))
   const { clientWidth, clientHeight } = wall.firstChild.querySelector('img')
   for (const image of list) {
@@ -652,22 +656,68 @@ $('reset-folder').onclick = say(() => useFolder('reset'))
 for (const id of ['steps', 'seed']) { $(id).value = form[id]; $(id).oninput = () => { $(id).value = $(id).value.replace(/\D/g, ''); form[id] = $(id).value; saveDraft() } }
 $('again').onclick = $('pull').onclick = () => { if (shown?.prompt) { prompt.value = shown.prompt; saveDraft() } setView('write'); fit(); prompt.setSelectionRange(prompt.value.length, prompt.value.length) }
 async function editImage(image) { photos = []; prompt.value = ''; saveDraft(); await addPhotos([await (await fetch(`/images/${image.file}`)).blob()]) }
-async function removeImage(image) {
-  const index = images.indexOf(image), fromAll = body.dataset.page === 'all'
-  await post('images/delete', { file: image.file })
-  images.splice(index, 1)
+const removeImage = image => removeImages([image])
+async function removeImages(list) {
+  const index = images.indexOf(list[0]), fromAll = body.dataset.page === 'all', order = new Map(images.map((image, place) => [image, place])), gone = []
+  let failure = null
+  for (const image of list) try { await post('images/delete', { file: image.file }); gone.push(image) } catch (error) { failure = error; break }
+  if (!gone.length) throw failure
+  images = images.filter(image => !gone.includes(image))
+  for (const image of gone) picked.delete(image)
   const next = images[Math.min(index, images.length - 1)]
-  if (image !== shown) drawRail()
+  if (!gone.includes(shown)) drawRail()
   else if (next) await openImage(next, !fromAll)
   else { shown = null; drawRail(); await showPicture(FIRST); if (!fromAll) setView('write') }
   if (fromAll) { drawAll(); $('find').focus({ preventScroll: true }) }
-  showToast(9000, 'Picture deleted.', make('button', { type: 'button', className: 'text', textContent: 'Undo', onclick: guard(async () => {
+  const words = gone.length === 1 ? 'Picture deleted.' : `${gone.length} pictures deleted.`
+  showToast(9000, failure ? `${words} The rest could not be deleted.` : words, make('button', { type: 'button', className: 'text', textContent: 'Undo', onclick: guard(async () => {
     $('toast').hidden = true
-    await post('images/restore', { file: image.file })
-    images.splice(index, 0, image)
-    if (body.dataset.page === 'all') { drawRail(); drawAll(); if (!shown) await openImage(image, false) } else await openImage(image)
+    try {
+      for (const image of gone) { await post('images/restore', { file: image.file }); images.push(image) }
+    } finally {
+      // Back to where they were. Pictures made since then stay in front.
+      images.sort((a, b) => (order.get(a) ?? -1) - (order.get(b) ?? -1))
+      drawRail(); drawAll()
+    }
+    if (body.dataset.page !== 'all') await openImage(gone[0]); else if (!shown) await openImage(gone[0], false)
   }) }))
 }
+
+// ── Selecting several pictures ──
+
+function pick(image, on, range) {
+  const list = matches(), from = list.indexOf(lastPicked), to = list.indexOf(image)
+  for (const item of range && from >= 0 ? list.slice(Math.min(from, to), Math.max(from, to) + 1) : [image]) picked[on ? 'add' : 'delete'](item)
+  lastPicked = image
+  drawPicked()
+}
+function pickAll(on) { picked.clear(); if (on) for (const image of matches()) picked.add(image); drawPicked() }
+function drawPicked() {
+  const list = matches(), all = list.length > 0 && picked.size === list.length
+  body.toggleAttribute('data-picking', picked.size > 0)
+  for (const image of list) { const node = tileFor(image); node.classList.toggle('on', picked.has(image)); node.querySelector('input').checked = picked.has(image) }
+  $('picked').hidden = !picked.size
+  $('picked-count').textContent = `${picked.size} selected`
+  $('picked-all').hidden = all
+  $('pick-all').checked = all; $('pick-all').indeterminate = picked.size > 0 && !all
+}
+$('pick-all').onchange = () => pickAll($('pick-all').checked)
+$('picked-all').onclick = () => { pickAll(true); $('picked-save').focus() }
+$('picked-none').onclick = () => { pickAll(false); $('find').focus({ preventScroll: true }) }
+$('picked-delete').onclick = say(() => removeImages(matches().filter(image => picked.has(image))))
+$('picked-save').onclick = say(async () => {
+  const files = matches().filter(image => picked.has(image)).map(image => image.file), link = make('a', { download: files[0], href: `/images/${files[0]}` })
+  if (files.length === 1) return link.click()
+  $('picked-save').disabled = true
+  try {
+    const response = await fetch('/api/images/zip', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ files }) }).catch(() => { throw new Error('The app has stopped. Start it again with the launcher.') })
+    if (!response.ok) throw new Error((await response.json()).error)
+    link.href = URL.createObjectURL(await response.blob())
+    link.download = `${files.length} pictures.zip`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+  } finally { $('picked-save').disabled = false }
+})
 $('edit').onclick = guard(() => editImage(shown))
 $('remove').onclick = guard(() => removeImage(shown))
 $('find').addEventListener('input', () => { drawAll(); $('find').closest('.page').scrollTop = 0 })
@@ -680,6 +730,7 @@ $('find').addEventListener('keydown', event => {
 addEventListener('keydown', event => {
   if ($('sure').open) return
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && body.dataset.page === 'words' && body.dataset.view === 'write' && !state?.job) { event.preventDefault(); submit() }
+  if (event.key === 'Escape' && picked.size) return $('picked-none').click()
   if (event.key === 'Escape') { if (body.dataset.page !== 'words') setPage('words'); else if (body.dataset.view === 'picture') setView('write'); else if (shown && !state?.job) { setView('picture'); $('strip').focus() } }
   // With nothing written yet, the arrow keys move the cards even while the box is focused.
   if (body.dataset.view === 'write' && body.dataset.page === 'words' && /^Arrow(Left|Right)$/.test(event.key) && (document.activeElement !== prompt || !prompt.value)) { event.preventDefault(); moveDeck(event.key === 'ArrowRight' ? 1 : -1) }

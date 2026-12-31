@@ -80,9 +80,16 @@
 
   <section class="page" data-name="all" aria-labelledby="all-title">
     <h2 class="hidden" id="all-title">All pictures</h2>
-    <div class="heads" id="heads" aria-hidden="true"><span>Picture</span><span>Made</span></div>
+    <div class="heads" id="heads"><label class="pick"><input type="checkbox" id="pick-all" aria-label="Select all"></label><span>Picture</span><span>Made</span></div>
     <div class="all" id="all"></div>
     <label class="seek"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg><input id="find" type="text" placeholder="Find a picture by its words" aria-label="Find a picture by its words" spellcheck="false" autocomplete="off" enterkeyhint="search"><span id="found" role="status"></span></label>
+    <div class="picked" id="picked" role="group" aria-label="Selected pictures" hidden>
+      <b id="picked-count" role="status"></b>
+      <button type="button" id="picked-all" aria-label="Select all"><span>Select all</span><span>All</span></button>
+      <button type="button" id="picked-save">Download</button>
+      <button type="button" id="picked-delete">Delete</button>
+      <button type="button" class="shut" id="picked-none" aria-label="Clear selection" title="Clear selection"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
   </section>
 </div>
 

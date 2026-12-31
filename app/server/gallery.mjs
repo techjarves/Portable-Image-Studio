@@ -21,6 +21,11 @@ export function checkFolder(dir) {
 }
 
 export const imagePath = name => VALID.test(name) ? path.join(folderOf(name) || OUTPUTS, name) : null
+export function savedFiles(names) {
+  const files = [...new Set(Array.isArray(names) ? names : [])].map(name => imagePath(String(name)))
+  if (!files.length || !files.every(file => file && fs.existsSync(file))) throw Object.assign(new Error('One of those pictures is no longer in its folder.'), { status: 404 })
+  return files
+}
 export const thumbPath = name => VALID.test(name) ? path.join(THUMBS, `${name}.webp`) : null
 const sidecar = file => file.replace(/\.png$/, '.json')
 

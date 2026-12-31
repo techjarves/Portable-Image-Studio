@@ -154,3 +154,23 @@ test('model loading is reported as one rising share of all its parts', async () 
   read('\r  |#####     | 375/750 - 900.00MB/s\u001b[K\n[I] loading tensors completed\n[I] loading tensors completed\n')
   assert.deepEqual(seen, [20, 40, 65, 90, 100])
 })
+
+test('several pictures download as one zip that opens', async () => {
+  const gallery = await load('gallery.mjs'), { sendZip } = await load('zip.mjs')
+  const first = gallery.saveImage(Buffer.from('first picture'), { seed: 21 }), second = gallery.saveImage(Buffer.from('second'), { seed: 22 })
+  const files = gallery.savedFiles([first.file, second.file, first.file])
+  assert.equal(files.length, 2)
+  for (const wrong of [undefined, [], ['../data/settings.json'], [first.file, '20200101-000000-1.png']]) assert.throws(() => gallery.savedFiles(wrong), { status: 404 })
+  const zip = path.join(root, 'pictures.zip'), out = fs.createWriteStream(zip)
+  let length = 0
+  out.writeHead = (status, headers) => { length = headers['Content-Length'] }
+  const done = new Promise(resolve => out.on('close', resolve))
+  await sendZip(out, files, 'Pictures')
+  await done
+  const data = fs.readFileSync(zip)
+  assert.equal(data.length, length)
+  assert.equal(data.readUInt16LE(data.length - 12), 2)
+  const start = data.readUInt32LE(data.length - 6), at = data.readUInt32LE(start + 42), name = data.readUInt16LE(at + 26), size = data.readUInt32LE(at + 18)
+  assert.equal(data.toString('latin1', at + 30, at + 30 + name), first.file)
+  assert.equal(data.toString('latin1', at + 30 + name, at + 30 + name + size), 'first picture')
+})

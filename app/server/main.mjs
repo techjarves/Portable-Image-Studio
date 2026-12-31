@@ -8,6 +8,7 @@ import * as engine from './engine.mjs'
 import * as gallery from './gallery.mjs'
 import * as machine from './machine.mjs'
 import * as studio from './studio.mjs'
+import { sendZip } from './zip.mjs'
 
 const FIRST_PORT = Number(process.env.PIS_PORT) || 41730
 const APP = 'portable-image-studio'
@@ -74,6 +75,7 @@ const routes = {
   'POST /api/download/cancel': () => studio.cancelDownload(),
   'POST /api/images/delete': async req => gallery.deleteImage(String((await readBody(req)).file)),
   'POST /api/images/restore': async req => gallery.restoreImage(String((await readBody(req)).file)),
+  'POST /api/images/zip': async (req, res) => sendZip(res, gallery.savedFiles((await readBody(req)).files), 'Pictures'),
   'POST /api/images/thumb': async req => { const { file, data } = await readBody(req, 1e6); gallery.saveThumb(String(file), data) },
   'POST /api/open-pictures': () => openPath(gallery.saveFolder()),
   'POST /api/pictures/choose': () => studio.choosePicturesFolder(),
