@@ -50,7 +50,7 @@ export function publicModel(model) {
     licenseUrl: model.licenseUrl, custom: !!model.custom, canEdit: model.canEdit, maxPhotos: model.maxPhotos || 0,
     baseSize: model.baseSize, multiple: model.multiple, defaultMode: model.defaultMode,
     modes: model.modes.map(({ id, name, steps }) => ({ id, name, steps })),
-    size: files.reduce((sum, file) => sum + file.size, 0),
+    size: model.custom ? Math.max(0, sizeOf(model.checkpoint)) : files.reduce((sum, file) => sum + file.size, 0),
     toDownload: model.custom ? 0 : missingFiles(model).reduce((sum, file) => sum + file.size, 0),
     installed: isInstalled(model),
   }

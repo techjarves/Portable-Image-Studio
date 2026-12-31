@@ -474,7 +474,7 @@ function drawModels() {
         action.lastChild.id = 'power'
       }
       else button('Use this', async () => { await post('settings', { modelId: item.id }); setPage('words') })
-      return make('article', { className: 'model panel' }, logo(item), make('h3', { textContent: item.name }), make('p', { textContent: item.summary }), make('p', { className: 'rule' }, licence(item)), action)
+      return make('article', { className: 'model panel' }, make('div', { className: 'face' }, logo(item), make('span', { className: 'weight', textContent: item.size ? `Size ${gigabytes(item.size)}` : '' })), make('h3', { textContent: item.name }), make('p', { textContent: item.summary }), make('p', { className: 'rule' }, licence(item)), action)
     }))
     if (focus) [...document.querySelectorAll('[data-focus]')].find(node => node.dataset.focus === focus)?.focus()
   }
