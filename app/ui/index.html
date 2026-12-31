@@ -11,31 +11,38 @@
 <body data-view="write" data-page="words">
 <div class="stage" id="stage"><img id="picture" alt=""></div>
 
-<main class="sheet" id="sheet">
-  <header class="top">
+<main class="home" id="home">
+  <div class="glow" aria-hidden="true"><canvas width="48" height="32"></canvas><canvas width="48" height="32"></canvas></div>
+  <header class="nav">
     <h1>Portable Image Studio</h1>
-    <div class="photos" id="photos" aria-label="Photos to edit"></div>
-    <button type="button" class="text" id="add-photo">Add a photo</button>
-    <button type="button" class="text back" id="back">Back</button>
-    <input type="file" id="photo-file" accept="image/*" multiple hidden>
+    <button type="button" id="see-all"></button>
+    <button type="button" id="model"></button>
+    <button type="button" id="more">Settings</button>
   </header>
-
-  <form id="form" class="page" data-name="words">
-    <div class="write" id="write">
-      <label class="hidden" for="prompt">Describe the picture</label>
-      <textarea id="prompt" spellcheck="false" autocomplete="off" maxlength="8000" autofocus></textarea>
-    </div>
+  <div class="deck" id="deck" role="group" aria-label="Pictures"></div>
+  <form class="box" id="form">
+    <div class="photos" id="photos" aria-label="Photos to edit"></div>
+    <label class="hidden" for="prompt">Describe the picture</label>
+    <textarea id="prompt" rows="1" spellcheck="false" autocomplete="off" maxlength="8000"></textarea>
     <p class="notice" id="notice" role="alert" hidden></p>
-    <div class="bar">
-      <fieldset class="choice" id="shape"><legend class="hidden">Shape</legend></fieldset>
-      <fieldset class="choice" id="quality"><legend class="hidden">Quality</legend></fieldset>
-      <button type="button" class="text" id="model"></button>
-      <button type="button" class="text" id="more">Settings</button>
+    <div class="tools">
+      <button type="button" class="plus" id="add-photo" aria-label="Add a photo" title="Add a photo"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button type="button" class="chip" id="shape"></button>
+      <button type="button" class="chip" id="quality"></button>
       <p class="status" id="status"></p>
       <p class="hidden" id="spoken" role="status"></p>
       <button class="go" id="go">Make it</button>
     </div>
+    <div class="progress" id="progress" aria-hidden="true"></div>
+    <input type="file" id="photo-file" accept="image/*" multiple hidden>
   </form>
+</main>
+
+<div class="sheet" id="sheet">
+  <header class="top">
+    <b>Portable Image Studio</b>
+    <button type="button" class="text back" id="back">Back</button>
+  </header>
 
   <section class="page" data-name="models" aria-labelledby="models-title">
     <h2 id="models-title">Models</h2>
@@ -60,10 +67,7 @@
     <div class="seek"><input class="find" id="find" type="text" placeholder="All pictures" aria-label="Find pictures by their words" spellcheck="false" autocomplete="off" enterkeyhint="search"><p id="found" role="status"></p></div>
     <div class="all" id="all"></div>
   </section>
-
-  <div class="mask" id="mask" aria-hidden="true"><div id="letters"></div></div>
-  <div class="progress" id="progress" aria-hidden="true"></div>
-</main>
+</div>
 
 <div class="strip" id="strip" tabindex="-1">
   <button type="button" class="pull" id="pull" title="Change these words"><span id="caption"></span></button>

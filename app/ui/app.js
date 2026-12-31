@@ -3,12 +3,12 @@ import { hueOf, pixels, veilFor } from './look.js'
 const $ = id => document.getElementById(id)
 const { body } = document
 const root = document.documentElement
-const prompt = $('prompt'), letters = $('letters'), picture = $('picture')
+const prompt = $('prompt'), deck = $('deck'), picture = $('picture')
 const FIRST = 'first.jpg'
 const SHAPES = { square: ['Square', 1024, 1024], wide: ['Wide', 1344, 768], tall: ['Tall', 768, 1344] }
 const store = JSON.parse(localStorage.getItem('draft') || '{}')
 const form = { shape: 'wide', mode: '', count: 1, steps: '', seed: '', ...store.form }
-let state = null, images = [], shown = null, photos = [], sample = null, sentPrompt = null, clock = 0, activePreview = null, statusText = '', offline = false
+let state = null, images = [], shown = null, photos = [], centreCard = null, sample = null, sentPrompt = null, clock = 0, activePreview = null, statusText = '', offline = false
 
 prompt.value = store.prompt || ''
 
@@ -26,15 +26,14 @@ const gigabytes = bytes => `${(bytes / 1e9).toFixed(1)} GB`
 const spoken = seconds => seconds < 90 ? `${Math.max(1, Math.round(seconds))} s` : `${Math.round(seconds / 60)} min`
 const model = () => state?.models.find(item => item.id === state.settings.modelId) || state?.models[0]
 
-// ── Picture, words and sheet ──
+// ── Picture and pages ──
 
 function layout() {
   const { naturalWidth: w, naturalHeight: h } = picture
   if (w) {
-    const lifted = body.dataset.view === 'picture'
-    const top = lifted ? $('strip').offsetHeight + 24 : 0, bottom = lifted ? (images.length ? innerHeight - $('rail').getBoundingClientRect().top + 8 : 24) : 0, side = lifted ? 24 : 0
+    const side = 24, top = $('strip').offsetHeight + 24, bottom = images.length ? innerHeight - $('rail').getBoundingClientRect().top + 8 : 24
     const width = innerWidth - side * 2, height = innerHeight - top - bottom
-    const scale = lifted ? Math.min(width / w, height / h) : Math.max(width / w, height / h)
+    const scale = Math.min(width / w, height / h)
     picture.style.transform = `translate(${side + (width - w * scale) / 2}px, ${top + (height - h * scale) / 2}px) scale(${scale})`
   }
 }
@@ -43,35 +42,19 @@ function tint() {
   if (!sample) return
   // The bundled first picture keeps the plum sheet it was designed with.
   root.style.setProperty('--hue', picture.src.endsWith(FIRST) ? 0 : hueOf(sample))
-  // Measured from the sheet, so the answer is the same while the sheet is lifted away.
-  const area = prompt.getBoundingClientRect(), offset = $('sheet').getBoundingClientRect().top
-  const small = parseFloat(root.style.getPropertyValue('--size')) < 30
-  const words = veilFor(sample, { top: area.top - offset, bottom: area.height ? area.bottom - offset : innerHeight * .5 }, small ? 4.5 : 3.2)
   const title = veilFor(sample, { top: 0, bottom: innerHeight }, 4.5)
-  for (const [name, value] of [['--veil', words.veil], ['--blend', words.blend], ['--title-veil', title.veil], ['--title-blend', title.blend]]) root.style.setProperty(name, value)
+  for (const [name, value] of [['--title-veil', title.veil], ['--title-blend', title.blend]]) root.style.setProperty(name, value)
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 let pictureTurn = 0
-async function showPicture(url, soften = false) {
+async function showPicture(url) {
   const turn = ++pictureTurn
   const next = new Image()
   next.src = url
   try { await next.decode() } catch { return }
   if (turn !== pictureTurn) return
-  if (soften) {
-    // Previews are tiny. Enlarging in two steps keeps them smooth inside the letters.
-    let source = next
-    for (const width of [160, 640]) {
-      const canvas = make('canvas', { width, height: Math.round(width * next.naturalHeight / next.naturalWidth) })
-      const context = canvas.getContext('2d')
-      context.imageSmoothingQuality = 'high'
-      context.drawImage(source, 0, 0, canvas.width, canvas.height)
-      source = canvas
-    }
-    url = source.toDataURL('image/jpeg', .85)
-  }
   picture.src = url
   await picture.decode().catch(() => {})
   if (turn !== pictureTurn) return
@@ -83,58 +66,158 @@ async function showPicture(url, soften = false) {
   body.classList.remove('still')
 }
 
+// On a phone, focusing would open the keyboard over the pictures.
+const focusPrompt = () => { if (matchMedia('(hover: hover)').matches) prompt.focus({ preventScroll: true }) }
 function setView(view) {
-  $('sheet').style.setProperty('--tall', `${$('sheet').offsetHeight}px`)
   body.dataset.view = view
-  $('sheet').inert = view === 'picture'
   $('strip').inert = view !== 'picture'
   layout()
-  if (view === 'write') { fit(); if (body.dataset.page === 'words') prompt.focus({ preventScroll: true }) }
+  if (view === 'write') { fit(); if (body.dataset.page === 'words') focusPrompt() }
 }
 function setPage(page) {
   body.dataset.page = page
   if (body.dataset.view !== 'write') setView('write')
-  if (page === 'words') { fit(); prompt.focus({ preventScroll: true }) } else $('back').focus()
+  if (page === 'words') { fit(); focusPrompt() } else $('back').focus()
   if (page === 'all') { $('find').value = ''; drawAll(); $('find').closest('.page').scrollTop = 0; if (matchMedia('(hover: hover)').matches) $('find').focus({ preventScroll: true }) }
 }
-
-const placeholder = () => photos.length ? 'say what to change' : 'say what you want to see'
 function fit() {
-  if (body.dataset.page !== 'words') return
-  letters.classList.toggle('empty', !prompt.value)
-  letters.textContent = (prompt.value || placeholder()) + '\u200b'
-  const style = getComputedStyle(prompt)
-  const room = prompt.clientHeight
-  const width = prompt.clientWidth
-  const ruler = make('div', { textContent: letters.textContent })
-  ruler.style.cssText = `position:absolute;visibility:hidden;width:${width}px;font-family:${style.fontFamily};font-weight:900;line-height:1.1;letter-spacing:-.035em;white-space:pre-wrap;overflow-wrap:break-word`
-  body.append(ruler)
-  const words = letters.textContent.split(/\s+/)
-  let low = 22, high = Math.min(180, innerWidth * .125)
-  const fits = size => {
-    ruler.style.fontSize = `${size}px`
-    if (ruler.offsetHeight > room - size * .12) return false
-    // Do not break a word in half just to be bigger.
-    ruler.style.whiteSpace = 'nowrap'; ruler.style.width = 'max-content'
-    const text = ruler.textContent
-    const longest = words.reduce((a, b) => b.length > a.length ? b : a, '')
-    ruler.textContent = longest
-    const ok = longest.length > 24 || ruler.offsetWidth <= width
-    ruler.textContent = text; ruler.style.whiteSpace = 'pre-wrap'; ruler.style.width = `${width}px`
-    return ok
-  }
-  while (high - low > 1) { const middle = (low + high) / 2; if (fits(middle)) low = middle; else high = middle }
-  ruler.remove()
-  const small = parseFloat(root.style.getPropertyValue('--size')) < 30
-  root.style.setProperty('--size', `${Math.floor(low)}px`)
-  if (small !== Math.floor(low) < 30) tint()
-  align()
+  prompt.placeholder = photos.length ? 'Say what to change' : 'Describe your picture'
+  prompt.style.height = '0'
+  prompt.style.height = `${Math.max(28, Math.min(112, prompt.scrollHeight))}px`
 }
-function align() {
-  const sheet = $('sheet').getBoundingClientRect(), box = prompt.getBoundingClientRect()
-  const top = box.top - sheet.top
-  letters.style.padding = `${top - prompt.scrollTop}px ${innerWidth - box.left - prompt.clientWidth}px 0 ${box.left}px`
-  letters.style.clipPath = `inset(${Math.max(0, top - 6)}px 0 ${innerHeight - top - box.height}px 0)`
+
+// ── Home cards ──
+
+const small = image => image.thumb ? `/thumbs/${image.file}?800` : `/images/${image.file}`
+const newCard = make('button', { type: 'button', className: 'card new', ariaLabel: 'New picture', onclick: () => pickCard(null) })
+newCard.innerHTML = '<canvas class="soft" width="48" height="63"></canvas><canvas class="live" hidden></canvas><div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m4 17 5-5 4 4 2-2 5 4"/><circle cx="15.500" cy="8.500" r="1.200"/></svg><b class="percent" hidden></b><strong></strong><small></small></div><p hidden><span></span></p>'
+const live = newCard.querySelector('.live')
+const cards = new WeakMap()
+function cardFor(image) {
+  if (!image) return newCard
+  if (!cards.has(image)) {
+    const words = image.prompt || image.file
+    cards.set(image, make('button', { type: 'button', className: 'card', ariaLabel: `Picture: ${words}`, onclick: () => pickCard(image) }, make('img', { alt: '', src: small(image), draggable: false }), make('p', {}, make('span', { textContent: words }))))
+  }
+  return cards.get(image)
+}
+// Small copies are soft at this size, so cards near the middle load the full picture.
+async function sharpen(image) {
+  const view = cardFor(image).firstChild, url = `/images/${image.file}`
+  if (view.dataset.full) return
+  view.dataset.full = '1'
+  const full = new Image()
+  full.src = url
+  try { await full.decode(); view.src = url } catch { delete view.dataset.full }
+}
+const places = new WeakMap()
+function drawDeck() {
+  const height = Math.min(deck.clientHeight, innerWidth * .97, 680), width = height * .76, gap = innerWidth < 720 ? 16 : 44, side = .8
+  if (height <= 0) return
+  if (!images.includes(centreCard)) centreCard = null
+  const list = [null, ...images], total = list.length, middle = list.indexOf(centreCard)
+  const reach = Math.ceil((innerWidth / 2 - width / 2) / (width * side + gap)) + 1
+  deck.style.setProperty('--w', `${width}px`); deck.style.setProperty('--h', `${height}px`)
+  const wanted = new Set(), front = cardFor(centreCard), shift = front.isConnected ? -places.get(front) : 0
+  list.forEach((image, index) => {
+    // The cards go round in a circle.
+    let place = ((index - middle) % total + total) % total
+    if (place > total / 2) place -= total
+    const far = Math.abs(place)
+    if (far > reach) return
+    const node = cardFor(image), x = far ? Math.sign(place) * (width / 2 + gap + width * side / 2 + (far - 1) * (width * side + gap)) : 0
+    // A card that goes round the back must not cross the window.
+    const jumps = !node.isConnected || Math.abs(place - places.get(node) - shift) > 1
+    if (jumps) node.style.transition = 'none'
+    places.set(node, place); wanted.add(node)
+    node.style.transform = `translate(-50%, -50%) translateX(${x}px) scale(${far ? side : 1})`
+    node.classList.toggle('on', !far)
+    node.tabIndex = far ? -1 : 0
+    if (!node.isConnected) deck.append(node)
+    if (jumps) { void node.offsetWidth; node.style.transition = '' }
+    if (image && far < 2) sharpen(image)
+  })
+  for (const node of [...deck.children]) if (!wanted.has(node)) node.remove()
+  $('see-all').hidden = !images.length
+  $('see-all').textContent = images.length === 1 ? 'Your picture' : `All ${images.length} pictures`
+  drawGlow()
+}
+function moveDeck(steps) {
+  const list = [null, ...images], hadFocus = deck.contains(document.activeElement)
+  centreCard = list[((list.indexOf(centreCard) + steps) % list.length + list.length) % list.length]
+  drawDeck()
+  if (hadFocus) cardFor(centreCard).focus({ preventScroll: true })
+}
+let dragged = false
+function pickCard(image) {
+  if (dragged) return
+  if (centreCard !== image) { centreCard = image; drawDeck() } else if (image) openImage(image); else prompt.focus()
+}
+function paint(canvas, source) {
+  const w = source.naturalWidth || source.width, h = source.naturalHeight || source.height, scale = Math.max(canvas.width / w, canvas.height / h)
+  canvas.getContext('2d').drawImage(source, (canvas.width - w * scale) / 2, (canvas.height - h * scale) / 2, w * scale, h * scale)
+}
+let glowing = '', glowTurn = 0
+async function drawGlow() {
+  const newest = photos.at(-1)?.url || (images[0] ? small(images[0]) : FIRST), url = centreCard ? small(centreCard) : newest
+  const key = `${url.length > 300 ? url.slice(-60) : url} ${newest.slice(-60)}`
+  if (key === glowing) return
+  glowing = key
+  const turn = ++glowTurn, source = new Image(), own = new Image()
+  source.src = url; own.src = newest
+  try { await Promise.all([source.decode(), own.decode()]) } catch { if (turn === glowTurn) glowing = ''; return }
+  if (turn !== glowTurn) return
+  paint(newCard.firstChild, own)
+  showGlow(source)
+}
+function showGlow(source) {
+  const [first, second] = document.querySelectorAll('.glow canvas'), next = first.classList.contains('on') ? second : first
+  paint(next, source)
+  next.classList.add('on'); (next === first ? second : first).classList.remove('on')
+}
+// The first card shows the photo to change, or the picture while it is being made.
+async function drawNew() {
+  const busy = state?.job && state.job.kind !== 'tune', photo = photos.at(-1), text = newCard.querySelector('div'), caption = newCard.querySelector('p')
+  newCard.classList.toggle('busy', !!busy)
+  text.querySelector('svg').toggleAttribute('hidden', !!busy)
+  text.querySelector('.percent').hidden = !busy
+  // While a picture is being made, tick() writes the step and the time left here.
+  if (!busy) text.querySelector('strong').textContent = 'Make a new picture'
+  if (!busy) text.querySelector('small').textContent = model()?.canEdit === false ? 'Write what you want to see' : 'Write what you want to see, or drop a photo here'
+  const making = busy && activePreview
+  live.hidden = !making && !photo
+  newCard.classList.toggle('over', !live.hidden)
+  text.hidden = !live.hidden && !busy
+  caption.hidden = !photo || !!busy
+  caption.firstChild.textContent = 'Your photo'
+  if (photo && !making) {
+    const source = new Image()
+    source.src = photo.url
+    await source.decode().catch(() => {})
+    if (photo !== photos.at(-1) || activePreview) return
+    live.width = source.naturalWidth; live.height = source.naturalHeight
+    live.getContext('2d').drawImage(source, 0, 0)
+  }
+}
+async function showPreview(id, data) {
+  const source = new Image()
+  source.src = `data:image/png;base64,${data}`
+  try { await source.decode() } catch { return }
+  if (!state?.job) return
+  activePreview = id
+  // Previews are tiny. Enlarging in two steps keeps them smooth.
+  let from = source
+  for (const width of [160, 640]) {
+    const canvas = make('canvas', { width, height: Math.round(width * source.naturalHeight / source.naturalWidth) })
+    const context = canvas.getContext('2d')
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(from, 0, 0, canvas.width, canvas.height)
+    from = canvas
+  }
+  live.width = from.width; live.height = from.height
+  live.getContext('2d').drawImage(from, 0, 0)
+  drawNew()
+  if (!centreCard) { glowing = ''; showGlow(from) }
 }
 
 // ── Controls ──
@@ -154,15 +237,25 @@ function choices(id, options, value, pick) {
   }
 }
 
+// One button that steps through its options.
+function chip(id, title, options, value, pick) {
+  const at = options.findIndex(([item]) => item === value), next = options[(at + 1) % options.length]
+  const name = options[at]?.[1] || ''
+  $(id).replaceChildren(name)
+  $(id).title = `${title}: ${options.map(([, label]) => label).join(', ')}`
+  $(id).ariaLabel = `${title}: ${name}. Change to ${next[1]}`
+  $(id).onclick = () => { pick(next[0]); saveDraft(); drawControls() }
+}
 const shapeOptions = () => [...(photos.length ? [['photo', 'Same as photo']] : []), ...Object.entries(SHAPES).map(([id, [name]]) => [id, name])]
 function drawControls() {
   const current = model()
   if (!current) return
   if (form.shape === 'photo' && !photos.length) form.shape = 'wide'
   if (!current.modes.some(mode => mode.id === form.mode)) form.mode = current.defaultMode
-  choices('shape', shapeOptions(), form.shape, value => { form.shape = value; saveDraft(); drawControls() })
+  chip('shape', 'Shape', shapeOptions(), form.shape, value => { form.shape = value })
+  $('shape').prepend(make('i', { className: form.shape }))
   $('quality').hidden = current.modes.length < 2
-  choices('quality', current.modes.map(mode => [mode.id, mode.name]), form.mode, value => { form.mode = value; saveDraft(); drawControls() })
+  chip('quality', 'Quality', current.modes.map(mode => [mode.id, mode.name]), form.mode, value => { form.mode = value })
   choices('theme', [['system', 'Same as computer'], ['light', 'Light'], ['dark', 'Dark']], state.settings.theme, guard(theme => post('settings', { theme })))
   choices('count', [1, 2, 4].map(n => [n, String(n)]), form.count, value => { form.count = value; saveDraft(); drawControls() })
   $('model').textContent = current.name
@@ -172,7 +265,7 @@ function drawControls() {
   $('computer').textContent = [state.computer.name, { cuda: 'NVIDIA CUDA', vulkan: 'Vulkan', metal: 'Apple Metal', cpu: 'processor only' }[state.computer.engine]].filter(Boolean).join(', ')
   $('tune').disabled = !!state.job
   $('tune').textContent = state.job?.kind === 'tune' ? `Testing, ${percent(state.job.part)}` : 'Find the fastest settings'
-  drawGo()
+  drawGo(); drawNew()
 }
 
 function drawGo() {
@@ -217,7 +310,13 @@ function tick() {
     detail = `, ${percent(part)}`
   } else if (!model().installed) stage = `${gigabytes(model().toDownload)} once${model().commercial ? '' : ', non-commercial use'}`
   if (offline) { stage = 'The app has stopped. Start it again with the launcher.'; detail = '' }
-  if (stage + detail !== statusText) $('status').textContent = statusText = stage + detail
+  const picturing = job && job.kind !== 'tune' && !offline
+  if (picturing) {
+    const [number, step, rest] = newCard.querySelectorAll('.percent, strong, small'), left = detail.includes('left') ? detail.slice(2) : ''
+    for (const [node, text] of [[number, percent(part)], [step, stage], [rest, left && left[0].toUpperCase() + left.slice(1)]]) if (node.textContent !== text) node.textContent = text
+  }
+  const line = picturing ? '' : stage + detail
+  if (line !== statusText) $('status').textContent = statusText = line
   if ($('spoken').textContent !== stage) $('spoken').textContent = stage
   document.title = job || download ? `${percent(part)} Portable Image Studio` : 'Portable Image Studio'
   $('progress').style.transform = `scaleX(${part})`
@@ -266,7 +365,6 @@ function showNotice(message) {
 
 // ── Pictures ──
 
-const small = image => image.thumb ? `/thumbs/${image.file}?800` : `/images/${image.file}`
 async function makeThumb(image) {
   const full = new Image()
   full.src = `/images/${image.file}`
@@ -312,6 +410,7 @@ function drawRail() {
     else node.animate([{ scale: 0, width: '0px', marginRight: '-10px', offset: 0 }], { duration: 800, easing: SPRING })
   })
   if (centred !== shown) { wandered = false; centre() }
+  drawDeck()
 }
 // Circles shrink as they slide in behind All, and All gives a small bounce for each one.
 let shrunk = [], hiddenCount = 0
@@ -403,6 +502,7 @@ function drawAll() {
 
 async function openImage(image, lift = true) {
   shown = image
+  if (lift) centreCard = image
   $('caption').textContent = image.prompt || image.file
   $('save').href = `/images/${image.file}`
   $('save').download = image.file
@@ -430,16 +530,16 @@ async function addPhotos(files) {
   form.shape = 'photo'
   if (body.dataset.view !== 'write' || body.dataset.page !== 'words') { body.dataset.page = 'words'; setView('write') }
   showNotice('')
+  centreCard = null
   drawPhotos()
-  await showPicture(photos.at(-1).url)
 }
 function drawPhotos() {
   $('photos').replaceChildren(...photos.map((photo, index) => {
-    const node = make('button', { type: 'button', title: 'Remove this photo', ariaLabel: `Remove photo ${index + 1}`, onclick: () => { photos.splice(index, 1); drawPhotos(); prompt.focus() } })
+    const node = make('button', { type: 'button', title: 'Remove this photo', ariaLabel: `Remove photo ${index + 1}`, onclick: () => { photos.splice(index, 1); drawPhotos(); focusPrompt() } })
     node.style.backgroundImage = `url("${photo.url}")`
     return node
   }))
-  drawControls(); fit()
+  drawControls(); fit(); drawDeck()
 }
 
 function sizeFor() {
@@ -460,6 +560,8 @@ const submit = guard(async event => {
   if (!prompt.value.trim()) { prompt.focus(); throw new Error(photos.length ? 'Say what to change first.' : 'Say what you want to see first.') }
   showNotice('')
   sentPrompt = prompt.value
+  centreCard = null
+  drawDeck()
   await post('generate', { modelId: model().id, prompt: prompt.value, mode: form.mode, count: form.count, steps: form.steps, seed: form.seed, ...sizeFor(), photos: photos.map(photo => photo.url) })
 })
 
@@ -467,7 +569,19 @@ const submit = guard(async event => {
 
 $('form').addEventListener('submit', submit)
 prompt.addEventListener('input', () => { fit(); saveDraft(); if (!$('notice').hidden) showNotice('') })
-prompt.addEventListener('scroll', align)
+// Enter makes the picture. Shift and Enter starts a new line.
+prompt.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !event.metaKey && !event.ctrlKey) { event.preventDefault(); if (!state?.job) submit() } })
+let from = null, wheeled = 0
+deck.addEventListener('pointerdown', event => { from = event.clientX; dragged = false })
+addEventListener('pointerup', event => { if (from !== null && Math.abs(event.clientX - from) > 45) { dragged = true; moveDeck(event.clientX < from ? 1 : -1); setTimeout(() => { dragged = false }) } from = null })
+addEventListener('pointercancel', () => { from = null })
+deck.addEventListener('wheel', event => {
+  const by = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+  if (event.ctrlKey || Math.abs(by) < 12 || Date.now() - wheeled < 380) return
+  wheeled = Date.now(); moveDeck(by > 0 ? 1 : -1)
+}, { passive: true })
+new ResizeObserver(() => { body.classList.add('still'); drawDeck(); requestAnimationFrame(() => body.classList.remove('still')) }).observe(deck)
+$('see-all').onclick = () => setPage('all')
 $('model').onclick = () => setPage('models')
 $('more').onclick = () => setPage('settings')
 $('back').onclick = () => setPage('words')
@@ -516,7 +630,9 @@ new ResizeObserver(() => { if ($('all').clientWidth !== wallWidth) { wallWidth =
 addEventListener('keydown', event => {
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && body.dataset.page === 'words' && body.dataset.view === 'write' && !state?.job) { event.preventDefault(); submit() }
   if (event.key === 'Escape') { if (body.dataset.page !== 'words') setPage('words'); else if (body.dataset.view === 'picture') setView('write'); else if (shown && !state?.job) { setView('picture'); $('strip').focus() } }
-  if (body.dataset.view === 'picture' && /^Arrow(Left|Right)$/.test(event.key)) { const next = images[images.indexOf(shown) + (event.key === 'ArrowRight' ? 1 : -1)]; if (next) { event.preventDefault(); openImage(next) } }
+  // With nothing written yet, the arrow keys move the cards even while the box is focused.
+  if (body.dataset.view === 'write' && body.dataset.page === 'words' && /^Arrow(Left|Right)$/.test(event.key) && (document.activeElement !== prompt || !prompt.value)) { event.preventDefault(); moveDeck(event.key === 'ArrowRight' ? 1 : -1) }
+  else if (body.dataset.view === 'picture' && /^Arrow(Left|Right)$/.test(event.key)) { const next = images[images.indexOf(shown) + (event.key === 'ArrowRight' ? 1 : -1)]; if (next) { event.preventDefault(); openImage(next) } }
 })
 let depth = 0
 const hasFiles = event => event.dataTransfer?.types.includes('Files')
@@ -548,17 +664,17 @@ function connect() {
     if (notice && JSON.stringify(notice) !== JSON.stringify(before?.notice)) {
       if (notice.kind === 'tuned') showToast(7000, `Fastest settings saved: ${spoken(notice.ms / 1000)} a picture.`); else { if (body.dataset.page !== 'words') setPage('words'); showNotice(notice.message) }
     }
-    // A stopped picture leaves its unfinished preview behind, so go back to the last real one.
-    if (before?.job && !state.job && activePreview) { activePreview = null; showPicture(shown ? `/images/${shown.file}` : FIRST) }
+    // A stopped picture leaves its unfinished preview behind.
+    if (before?.job && !state.job && activePreview) { activePreview = null; glowing = ''; drawNew(); drawGlow() }
   })
   events.addEventListener('preview', event => {
     const { id, image } = JSON.parse(event.data)
-    activePreview = id
-    if (body.dataset.view === 'write') showPicture(`data:image/png;base64,${image}`, true)
+    showPreview(id, image)
   })
   events.addEventListener('image', event => {
     const image = JSON.parse(event.data)
-    activePreview = null
+    activePreview = null; glowing = ''
+    drawNew()
     images.unshift(image)
     openImage(image, prompt.value === sentPrompt && body.dataset.page === 'words')
     drawAll()
@@ -573,9 +689,8 @@ await Promise.all([document.fonts.load('900 40px "Dela Gothic One"'), document.f
 images = await fetch('/api/images').then(response => response.json()).catch(() => [])
 shown = images[0] || null
 if (shown) { $('caption').textContent = shown.prompt }
-await showPicture(shown ? `/images/${shown.file}` : FIRST)
-if (shown) await openImage(shown, false)
-drawRail()
+fit(); drawNew(); drawRail()
 connect()
-fit()
+focusPrompt()
+if (shown) await openImage(shown, false); else await showPicture(FIRST)
 for (const image of images.slice(0, 200)) if (!image.thumb) await makeThumb(image).catch(() => {})

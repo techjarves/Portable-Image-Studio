@@ -10,7 +10,7 @@ Create and edit images on your own computer. One folder works on Windows, Linux 
    - **macOS:** open Terminal, type `bash `, drag `mac.sh` into the window and press Return
    - **Linux:** run `bash linux.sh` in a terminal
 3. The first start on each system downloads what that system needs. After that it works offline.
-4. Your browser opens. Download a model, describe a picture and press **Make it**. The words fill with the picture while it forms, then the sheet lifts to show it.
+4. Your browser opens. Download a model, describe a picture and press **Make it**. The picture forms on the middle card, then opens in full.
 
 Keep the terminal window open while you use the app. Close it to stop.
 
@@ -18,8 +18,8 @@ Keep the terminal window open while you use the app. Close it to stop.
 
 - **Edit a photo:** drop, paste or add up to three photos, then say what to change. **Edit this** starts from a picture you made.
 - **Theme, number of pictures, steps and seed** are under Settings. The theme follows your computer until you choose one.
-- **All pictures:** the round All button opens every picture. Type a word to find pictures made with it. Point at one to edit, save or delete it.
-- **Keyboard:** Ctrl or Cmd + Enter makes the picture, Esc switches between your words and the picture, left and right arrows move through your pictures.
+- **All pictures:** the All link at the top opens every picture. Type a word to find pictures made with it. Point at one to edit, save or delete it.
+- **Keyboard:** Enter makes the picture, Shift + Enter starts a new line, Esc switches between the home screen and the picture, left and right arrows move through your pictures.
 
 ## What your computer needs
 
