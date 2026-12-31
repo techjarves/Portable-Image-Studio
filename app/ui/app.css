@@ -74,7 +74,7 @@ h1, .top b { font-size: 17px; font-weight: 700; margin-right: auto }
 .card { position: absolute; left: 50%; top: 50%; width: var(--w); height: var(--h); border-radius: 36px; overflow: hidden; text-align: left; transition: transform .5s cubic-bezier(.2, .8, .2, 1) }
 .card img, .card canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none }
 .card::after { content: ""; position: absolute; inset: 0; background: var(--dim); opacity: var(--dim-by); transition: opacity .5s; pointer-events: none } .card.on::after { opacity: 0 }
-.card:focus-visible { border-radius: 36px }
+.card:focus-visible { border-radius: 36px; outline: 2px solid color-mix(in srgb, var(--ink) 50%, transparent); outline-offset: 3px }
 .card p { position: absolute; inset: auto 0 0; padding: 70px 26px 24px; color: #fff; font-size: 18px; font-weight: 600; line-height: 1.35; background: linear-gradient(#0000, #000b); opacity: 0; transition: opacity .3s }
 .card p span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere } .card.on p { opacity: 1 }
 .new { background: linear-gradient(165deg, var(--plain), var(--plain-end)) }
