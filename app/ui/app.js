@@ -546,7 +546,8 @@ function setLayout(layout) {
 function drawAll() {
   if (body.dataset.page !== 'all') return
   const wall = $('all'), list = matches(), nodes = new Set(list.map(tileFor))
-  $('found').textContent = $('find').value.trim() ? `${list.length} of ${images.length}` : images.length === 1 ? '1 picture' : `${images.length} pictures`
+  $('total').textContent = !images.length ? 'No pictures yet' : images.length === 1 ? '1 picture' : `${images.length} pictures, newest first`
+  $('found').textContent = $('find').value.trim() ? `${list.length} of ${images.length}` : ''
   for (const node of [...wall.children]) if (!nodes.has(node)) node.remove()
   list.forEach((image, index) => { const node = tileFor(image); if (wall.children[index] !== node) wall.insertBefore(node, wall.children[index] || null) })
   $('heads').hidden = !list.length
