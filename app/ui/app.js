@@ -151,7 +151,8 @@ async function sharpen(image) {
 }
 const places = new WeakMap()
 function drawDeck() {
-  const height = Math.min(deck.clientHeight, innerWidth * .97, 680), width = height * .76, gap = innerWidth < 720 ? 16 : 44, side = .8
+  // The cards leave some air above and below, except in a short window, where they need all the height.
+  const room = deck.clientHeight, height = Math.min(Math.max(room * .87, Math.min(room, 340)), innerWidth * .9, 600), width = height * .76, gap = innerWidth < 720 ? 14 : 28, side = .8
   if (height <= 0) return
   if (!images.includes(centreCard)) centreCard = null
   const list = [null, ...images], total = list.length, middle = list.indexOf(centreCard)
