@@ -68,6 +68,7 @@ const routes = {
   'POST /api/tune': async req => studio.requestTuning((await readBody(req)).modelId),
   'POST /api/cancel': async req => studio.cancel((await readBody(req)).id),
   'POST /api/settings': async req => studio.updateSettings(await readBody(req)),
+  'POST /api/unload': () => studio.unload(),
   'POST /api/notice/clear': () => studio.clearNotice(),
   'POST /api/download': async req => studio.download((await readBody(req)).modelId),
   'POST /api/download/cancel': () => studio.cancelDownload(),

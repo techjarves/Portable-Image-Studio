@@ -15,8 +15,13 @@
   <div class="glow" aria-hidden="true"><canvas width="48" height="32"></canvas><canvas width="48" height="32"></canvas></div>
   <header class="nav">
     <h1>Portable Image Studio</h1>
+    <div class="loaded" id="loaded" hidden>
+      <button type="button" id="model"><i></i><span id="loaded-name"></span></button>
+      <span class="slot" id="loaded-part" aria-hidden="true"></span>
+      <button type="button" class="eject" id="unload"><svg viewBox="0 0 24 24"><path d="M12 5l7 9H5zM5 19h14"/></svg></button>
+      <button type="button" id="load">Load</button>
+    </div>
     <button type="button" id="see-all"></button>
-    <button type="button" id="model"></button>
     <button type="button" id="more">Settings</button>
   </header>
   <div class="deck" id="deck" role="group" aria-label="Pictures"></div>
@@ -36,6 +41,13 @@
     <div class="progress" id="progress" aria-hidden="true"></div>
     <input type="file" id="photo-file" accept="image/*" multiple hidden>
   </form>
+  <dialog class="sure" id="sure" aria-labelledby="sure-title" aria-describedby="sure-text">
+    <form method="dialog">
+      <h2 id="sure-title"></h2>
+      <p id="sure-text">This frees the memory it uses. Your next picture will load it again first.</p>
+      <div><button class="chip" value="">Keep it</button><button class="go" value="yes">Unload</button></div>
+    </form>
+  </dialog>
 </main>
 
 <div class="sheet" id="sheet">

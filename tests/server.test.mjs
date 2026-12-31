@@ -107,6 +107,8 @@ test('the server answers only its own page', async () => {
     assert.equal(await status('/api/notice/clear', { ...type, Origin: 'https://evil.example' }, 'POST'), 403)
     assert.equal(await status('/api/notice/clear', { 'Content-Type': 'text/plain' }, 'POST'), 403)
     assert.equal(await status('/api/notice/clear', { ...type, Origin: url }, 'POST'), 200)
+    assert.equal(await status('/api/unload', { ...type, Origin: url }, 'POST'), 200)
+    assert.equal((await (await fetch(url + '/api/state')).json()).loaded, null)
     assert.equal(await status('/..%2fserver%2fmain.mjs'), 404)
   } finally { child.kill() }
 })

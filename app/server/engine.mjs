@@ -18,6 +18,8 @@ let loadedId = null
 let extraArgs = null
 let tail = []
 export let activeEngine = null
+let stopped = () => {}
+export const whenStopped = listener => { stopped = listener }
 
 function environment(dir) {
   const env = { ...process.env }
@@ -96,7 +98,7 @@ async function launch(id, model, args, signal, onLoad = () => {}) {
   proc.stderr.on('data', keep)
   let ended = false
   proc.once('error', error => { ended = true; keep(String(error)) })
-  proc.once('exit', () => { ended = true; log.end(); if (child === proc) { child = null; loadedId = null; activeEngine = null } })
+  proc.once('exit', () => { ended = true; log.end(); if (child === proc) { child = null; loadedId = null; activeEngine = null; stopped() } })
   base = `http://127.0.0.1:${port}`
   try {
     for (;;) {
@@ -118,6 +120,8 @@ const call = (route, options = {}) => fetch(base + route, {
 export async function stopEngine() {
   const proc = child
   if (!proc) return
+  // From here on a new picture has to load the model again, even while the old process is still closing.
+  loadedId = null
   const gone = new Promise(resolve => proc.once('exit', resolve))
   proc.kill()
   await Promise.race([gone, sleep(4000)])
@@ -126,6 +130,7 @@ export async function stopEngine() {
 export function killEngineNow() { child?.kill('SIGKILL') }
 
 export const isLoaded = model => !!child && loadedId === model.id
+export const loadedModel = () => child ? loadedId : null
 
 const tuneKey = (id, model) => `${id}|${model.id}`
 const argsFor = (id, model) => machine.tuned(tuneKey(id, model))?.args || CANDIDATES[id]?.[0] || []

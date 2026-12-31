@@ -94,7 +94,7 @@ const newCard = make('button', { type: 'button', className: 'card new', ariaLabe
   const asked = event.target.closest('.ask') || !event.detail
   if (centreCard === null && !dragged && asked && !newCard.querySelector('.ask').hidden) $('photo-file').click(); else pickCard(null)
 } })
-newCard.innerHTML = '<canvas class="soft" width="48" height="63"></canvas><canvas class="live" hidden></canvas><div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m4 17 5-5 4 4 2-2 5 4"/><circle cx="15.500" cy="8.500" r="1.200"/></svg><b class="percent" hidden></b><strong></strong><small></small><span class="ask">Edit a photo</span></div><p hidden><span></span></p>'
+newCard.innerHTML = '<canvas class="live" hidden></canvas><div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m4 17 5-5 4 4 2-2 5 4"/><circle cx="15.500" cy="8.500" r="1.200"/></svg><b class="percent" hidden></b><strong></strong><small></small><span class="ask">Edit a photo</span></div><p hidden><span></span></p>'
 const live = newCard.querySelector('.live')
 const cards = new WeakMap()
 function cardFor(image) {
@@ -162,20 +162,18 @@ function paint(canvas, source) {
   canvas.getContext('2d').drawImage(source, (canvas.width - w * scale) / 2, (canvas.height - h * scale) / 2, w * scale, h * scale)
 }
 let glowing = '', glowTurn = 0
+// The colours behind the cards come from the picture in the middle. The new picture card keeps one plain look.
 async function drawGlow() {
-  const newest = photos.at(-1)?.url || (images[0] ? small(images[0]) : FIRST), url = centreCard ? small(centreCard) : newest
-  const key = `${url.length > 300 ? url.slice(-60) : url} ${newest.slice(-60)}`
-  if (key === glowing) return
-  glowing = key
-  const turn = ++glowTurn, source = new Image(), own = new Image()
-  source.src = url; own.src = newest
-  try { await Promise.all([source.decode(), own.decode()]) } catch { if (turn === glowTurn) glowing = ''; return }
+  const url = centreCard ? small(centreCard) : ''
+  if (url === glowing) return
+  glowing = url
+  const turn = ++glowTurn, [first, second] = document.querySelectorAll('.glow canvas')
+  if (!url) { first.classList.remove('on'); second.classList.remove('on'); return }
+  const source = new Image()
+  source.src = url
+  try { await source.decode() } catch { if (turn === glowTurn) glowing = null; return }
   if (turn !== glowTurn) return
-  paint(newCard.firstChild, own)
-  showGlow(source)
-}
-function showGlow(source) {
-  const [first, second] = document.querySelectorAll('.glow canvas'), next = first.classList.contains('on') ? second : first
+  const next = first.classList.contains('on') ? second : first
   paint(next, source)
   next.classList.add('on'); (next === first ? second : first).classList.remove('on')
 }
@@ -225,7 +223,6 @@ async function showPreview(id, data) {
   live.width = from.width; live.height = from.height
   live.getContext('2d').drawImage(from, 0, 0)
   drawNew()
-  if (!centreCard) { glowing = ''; showGlow(from) }
 }
 
 // ── Controls ──
@@ -266,7 +263,6 @@ function drawControls() {
   chip('quality', 'Quality', current.modes.map(mode => [mode.id, mode.name]), form.mode, value => { form.mode = value })
   choices('theme', [['system', 'Same as computer'], ['light', 'Light'], ['dark', 'Dark']], state.settings.theme, guard(theme => post('settings', { theme })))
   choices('count', [1, 2, 4].map(n => [n, String(n)]), form.count, value => { form.count = value; saveDraft(); drawControls() })
-  $('model').textContent = current.name
   $('edit').hidden = !current.canEdit
   $('all').classList.toggle('noedit', !current.canEdit)
   $('add-photo').hidden = !current.canEdit || photos.length >= current.maxPhotos
@@ -323,14 +319,37 @@ function tick() {
     const [number, step, rest] = newCard.querySelectorAll('.percent, strong, small'), left = detail.includes('left') ? detail.slice(2) : ''
     for (const [node, text] of [[number, percent(part)], [step, stage], [rest, left && left[0].toUpperCase() + left.slice(1)]]) if (node.textContent !== text) node.textContent = text
   }
-  const line = picturing ? '' : stage + detail
+  drawLoaded()
+  // A model loading on its own is shown in the pill at the top.
+  const quiet = loading && !job && !download && !offline, line = picturing || quiet ? '' : stage + detail
   if (line !== statusText) $('status').textContent = statusText = line
   const say = stage || finished
   if ($('spoken').textContent !== say) $('spoken').textContent = say
   document.title = job || download ? `${percent(part)} Portable Image Studio` : 'Portable Image Studio'
-  $('progress').style.transform = `scaleX(${part})`
+  $('progress').style.transform = `scaleX(${quiet ? 0 : part})`
 }
 setInterval(tick, 200)
+
+// The model pill beside the app's name. The name stays put; the ring and the right end show whether it is in memory.
+function drawLoaded() {
+  const { job, loading, loaded } = state
+  const coming = loading?.modelId || (job?.stage === 'loading' && job.modelId) || null
+  const item = state.models.find(item => item.id === (coming || loaded)) || model(), ready = !coming && loaded === item.id
+  const part = coming ? (loading ? loading.part : job.part) || 0 : ready ? 1 : 0
+  const how = coming ? 'loading' : ready ? 'loaded' : item.installed ? 'not loaded' : 'not downloaded', key = [item.name, how, part, !!job, offline].join()
+  if ($('loaded').dataset.key === key) return
+  Object.assign($('loaded').dataset, { key, how })
+  $('loaded').hidden = offline
+  $('loaded').style.setProperty('--part', part)
+  $('loaded-name').textContent = item.name
+  $('loaded-part').textContent = coming ? `Loading ${percent(part)}` : ''
+  $('model').title = 'Choose a model'
+  $('model').ariaLabel = `Model: ${item.name}, ${how}. Choose a model`
+  $('unload').hidden = !ready || !!job
+  $('load').hidden = !!coming || ready || !item.installed || !!job
+  $('unload').title = $('unload').ariaLabel = `Unload ${item.name}`
+  $('load').ariaLabel = `Load ${item.name}`
+}
 
 const licence = item => item.custom ? 'Check the license that came with this file.' : make('span', {}, make('b', { textContent: item.commercial ? 'Commercial use allowed. ' : 'Non-commercial use only. ' }), make('a', { href: item.licenseUrl, target: '_blank', rel: 'noreferrer', textContent: item.license }))
 let modelsKey = ''
@@ -592,6 +611,10 @@ deck.addEventListener('wheel', event => {
 new ResizeObserver(() => { body.classList.add('still'); drawDeck(); requestAnimationFrame(() => body.classList.remove('still')) }).observe(deck)
 $('see-all').onclick = () => setPage('all')
 $('model').onclick = () => setPage('models')
+$('load').onclick = guard(() => post('settings', { modelId: model().id }))
+$('unload').onclick = () => { $('sure-title').textContent = `${$('unload').title}?`; $('sure').returnValue = ''; $('sure').showModal() }
+$('sure').onclose = guard(async () => { if ($('sure').returnValue === 'yes') await post('unload') })
+$('sure').onclick = event => { if (event.target === $('sure')) $('sure').close('') }
 $('more').onclick = () => setPage('settings')
 $('back').onclick = () => setPage('words')
 $('every').onclick = () => setPage('all')
@@ -637,6 +660,7 @@ let wallWidth = 0
 new ResizeObserver(() => { if ($('all').clientWidth !== wallWidth) { wallWidth = $('all').clientWidth; drawAll() } }).observe($('all'))
 
 addEventListener('keydown', event => {
+  if ($('sure').open) return
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && body.dataset.page === 'words' && body.dataset.view === 'write' && !state?.job) { event.preventDefault(); submit() }
   if (event.key === 'Escape') { if (body.dataset.page !== 'words') setPage('words'); else if (body.dataset.view === 'picture') setView('write'); else if (shown && !state?.job) { setView('picture'); $('strip').focus() } }
   // With nothing written yet, the arrow keys move the cards even while the box is focused.
@@ -674,7 +698,7 @@ function connect() {
       if (notice.kind === 'tuned') showToast(7000, `Fastest settings saved: ${spoken(notice.ms / 1000)} a picture.`); else { if (body.dataset.page !== 'words') setPage('words'); showNotice(notice.message) }
     }
     // A stopped picture leaves its unfinished preview behind.
-    if (before?.job && !state.job && activePreview && !arriving) { activePreview = null; glowing = ''; drawNew(); drawGlow() }
+    if (before?.job && !state.job && activePreview && !arriving) { activePreview = null; drawNew() }
   })
   events.addEventListener('preview', event => {
     const { id, image } = JSON.parse(event.data)
@@ -686,7 +710,7 @@ function connect() {
     arriving++
     await cardFor(image).firstChild.decode().catch(() => {})
     arriving--; awaited--
-    activePreview = null; glowing = ''; finished = 'Your picture is ready.'
+    activePreview = null; finished = 'Your picture is ready.'
     images.unshift(image)
     body.classList.add('still')
     // With several pictures on the way, the card being made stays in the middle until the last one.

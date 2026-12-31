@@ -15,6 +15,8 @@ const queue = []
 let active = null
 let notice = null
 let models = []
+// Set when the person unloads the model: it then stays out of memory until they load one or ask for a picture.
+let resting = false
 
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }) }
 
@@ -37,12 +39,13 @@ const current = () => {
 export const snapshot = () => ({
   settings, models, notice, now: Date.now(),
   computer: { name: machine.gpuName, engine: engine.activeEngine || machine.preferredEngine || null },
-  job: current(), queue: queue.map(describe),
+  loaded: engine.loadedModel(), job: current(), queue: queue.map(describe),
   loading: active?.kind === 'load' ? { modelId: active.model.id, part: active.part ?? 0 } : null, download: downloadState(),
 })
 
 const send = (type, data) => { for (const listener of listeners) listener(type, data) }
 const changed = () => send('state', snapshot())
+engine.whenStopped(changed)
 export function subscribe(listener) {
   listeners.add(listener)
   preload()
@@ -53,7 +56,7 @@ export function subscribe(listener) {
 
 export function updateSettings(patch) {
   if (['system', 'light', 'dark'].includes(patch.theme)) settings.theme = patch.theme
-  if (typeof patch.modelId === 'string' && findModel(patch.modelId)) settings.modelId = patch.modelId
+  if (typeof patch.modelId === 'string' && findModel(patch.modelId)) { settings.modelId = patch.modelId; resting = false }
   writeJson(settingsFile, settings)
   preload()
   changed()
@@ -62,6 +65,7 @@ export function updateSettings(patch) {
 export const clearNotice = () => { notice = null; changed() }
 
 function enqueue(job) {
+  resting = false
   queue.push({ id: crypto.randomUUID(), controller: new AbortController(), stage: 'queued', step: null, steps: null, index: 0, startedAt: Date.now(), ...job })
   if (job.kind !== 'load') notice = null
   changed()
@@ -71,7 +75,7 @@ function enqueue(job) {
 // Puts the chosen model in memory while the person is still writing, so the first picture starts at once.
 export function preload() {
   const model = findModel(settings.modelId)
-  if (!listeners.size || !model || !models.find(item => item.id === model.id)?.installed) return
+  if (resting || !listeners.size || !model || !models.find(item => item.id === model.id)?.installed) return
   if (queue.some(job => job.kind !== 'load') || (active && active.kind !== 'load')) return
   queue.length = 0
   if (active) {
@@ -79,6 +83,14 @@ export function preload() {
     active.controller.abort()
   } else if (engine.isLoaded(model)) return
   enqueue({ kind: 'load', model, count: 1 })
+}
+export async function unload() {
+  if (queue.some(job => job.kind !== 'load') || (active && active.kind !== 'load')) fail('Wait for the picture to finish, or stop it first.', 409)
+  resting = true
+  queue.length = 0
+  active?.controller.abort()
+  await engine.stopEngine()
+  changed()
 }
 const dropOtherLoad = model => { if (active?.kind === 'load' && active.model.id !== model.id) active.controller.abort() }
 
