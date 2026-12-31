@@ -153,6 +153,24 @@ body:not([data-page="words"]) .toast { background: var(--raised); bottom: 40px }
 .tag div { display: none; flex-wrap: wrap; gap: 8px; margin-top: 12px; pointer-events: auto } .tag :is(button, a) { padding: 7px 14px; border-radius: 99px; font-size: 15px; font-weight: 600; line-height: 1.4; color: #fff; text-decoration: none; background: #ffffff38; transition: background-color .2s } .tag :is(button, a):hover { background: #ffffff60 }
 .tag .change { background: #fff; color: #1c1820 } .tag .change:hover { background: #ffffffd0 } .tag :focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 99px } .noedit .tag .change { display: none }
 .tile:has(:focus-visible) .tag div { display: flex } @media (hover: hover) { .tile:hover .tag div { display: flex } }
+.tag time, .heads { display: none }
+.layouts { display: none; gap: 4px } [data-page="all"] .layouts { display: flex } .layouts button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--soft); transition: background-color .2s, color .2s } .layouts button:hover { color: var(--ink) } .layouts [aria-pressed="true"] { background: var(--field); color: var(--ink) } .layouts button:focus-visible { border-radius: 50% } .layouts svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 1.800; stroke-linecap: round }
+/* The same pictures as a list: one row each, and the whole row opens the picture. */
+[data-layout="list"] {
+  .all { display: block } .all, .heads { max-width: 1200px; margin-inline: auto }
+  .heads:not([hidden]) { display: flex; justify-content: space-between; padding: 6px 12px 10px; font-size: 15px; color: var(--soft) } .heads span:last-child { width: var(--made) }
+  --made: 370px;
+  .tile { aspect-ratio: auto; height: 68px; border-radius: 16px; background: none; overflow: visible } .tile + .tile::before { content: ""; position: absolute; inset: 0 12px auto; height: 1px; background: color-mix(in srgb, var(--ink) 9%, transparent) }
+  .tile:has(:focus-visible) { background: var(--field) } .tile:has(.show:focus-visible) { outline-offset: -2px }
+  .show { position: absolute; inset: 0; padding: 0 12px; display: flex; align-items: center } .show img { width: 46px; height: 46px; border-radius: 11px }
+  .tag { inset: 0; padding: 0 12px 0 74px; display: flex; align-items: center; color: var(--ink); background: none }
+  .tag b { flex: 1; min-width: 0; display: block; white-space: nowrap; text-overflow: ellipsis; font-size: 16px; font-weight: 500; padding-right: 24px }
+  .tag time { display: block; width: 130px; flex: none; font-size: 15px; color: var(--soft) }
+  .tag div { display: flex; flex-wrap: nowrap; justify-content: flex-end; width: 240px; margin: 0; opacity: 0; pointer-events: none } .tile:has(:focus-visible) .tag div { opacity: 1; pointer-events: auto }
+  .tag :is(button, a) { color: var(--ink); background: color-mix(in srgb, var(--ink) 12%, transparent) } .tag :is(button, a):hover { background: color-mix(in srgb, var(--ink) 22%, transparent) } .tag .change { color: var(--sheet); background: var(--ink) } .tag .change:hover { background: color-mix(in srgb, var(--ink) 85%, transparent) } .tag :focus-visible { outline-color: var(--ink) }
+}
+@media (hover: hover) { [data-layout="list"] .tile:hover { background: var(--field) } [data-layout="list"] .tile:hover .tag div { opacity: 1; pointer-events: auto } }
+@media (hover: none), (max-width: 760px) { [data-layout="list"] { --made: 110px; .tag div { display: none } .tag time { width: 110px } } }
 .seek { position: fixed; z-index: 3; left: 50%; bottom: 26px; translate: -50% 0; width: min(560px, 100% - 32px); height: 60px; padding: 0 22px; border-radius: 30px; display: flex; align-items: center; gap: 12px; background: var(--raised); box-shadow: 0 10px 40px #0005; cursor: text } .seek:focus-within { box-shadow: 0 10px 40px #0005, 0 0 0 2px color-mix(in srgb, var(--ink) 35%, transparent) }
 .seek svg { width: 20px; flex: none; color: var(--soft) } .seek input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; caret-color: var(--act) } .seek input::placeholder { color: var(--soft); opacity: 1 } .seek span { font-size: 15px; color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums }
 .shut { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--field); transition: background-color .2s } .shut:hover { background: color-mix(in srgb, var(--ink) 22%, transparent) } .shut:focus-visible { border-radius: 50% }

@@ -482,7 +482,7 @@ function tileFor(image) {
   const view = make('img', { alt: '', loading: 'lazy', decoding: 'async' })
   const node = make('div', { className: 'tile' },
     make('button', { type: 'button', className: 'show', ariaLabel: `Show: ${words}`, onclick: () => openImage(image) }, view),
-    make('div', { className: 'tag' }, make('b', { textContent: words }), make('div', {},
+    make('div', { className: 'tag' }, make('b', { textContent: words }), make('time', {}), make('div', {},
       make('button', { type: 'button', className: 'change', textContent: 'Edit this', onclick: guard(() => editImage(image)) }),
       make('a', { textContent: 'Save', href: `/images/${image.file}`, download: image.file }),
       make('button', { type: 'button', textContent: 'Delete', onclick: guard(() => removeImage(image)) }))))
@@ -493,19 +493,36 @@ function matches() {
   const words = $('find').value.toLowerCase().split(/\s+/).filter(Boolean)
   return images.filter(image => { const text = (image.prompt || image.file).toLowerCase(); return words.every(word => text.includes(word)) })
 }
+const since = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+function ago(date) {
+  const minutes = (Date.now() - date) / 6e4
+  if (minutes < 1) return 'Just now'
+  if (minutes < 60) return since.format(-Math.floor(minutes), 'minute')
+  if (minutes < 1440) return since.format(-Math.floor(minutes / 60), 'hour')
+  if (minutes < 43200) return since.format(-Math.floor(minutes / 1440), 'day')
+  return date.toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+function setLayout(layout) {
+  body.dataset.layout = layout
+  localStorage.setItem('layout', layout)
+  for (const button of document.querySelectorAll('.layouts button')) button.ariaPressed = button.dataset.layout === layout
+  drawAll()
+}
 function drawAll() {
   if (body.dataset.page !== 'all') return
   const wall = $('all'), list = matches(), nodes = new Set(list.map(tileFor))
   $('found').textContent = $('find').value.trim() ? `${list.length} of ${images.length}` : images.length === 1 ? '1 picture' : `${images.length} pictures`
   for (const node of [...wall.children]) if (!nodes.has(node)) node.remove()
   list.forEach((image, index) => { const node = tileFor(image); if (wall.children[index] !== node) wall.insertBefore(node, wall.children[index] || null) })
+  $('heads').hidden = !list.length
   if (!list.length) return wall.append(make('p', { textContent: images.length ? 'No pictures with those words.' : 'Pictures you make appear here.' }))
-  const { clientWidth, clientHeight } = wall.firstChild
+  const { clientWidth, clientHeight } = wall.firstChild.querySelector('img')
   for (const image of list) {
-    const view = tileFor(image).querySelector('img')
+    const view = tileFor(image).querySelector('img'), time = tileFor(image).querySelector('time'), made = new Date(image.created)
+    if (image.created && !isNaN(made)) Object.assign(time, { textContent: ago(made), dateTime: image.created, title: made.toLocaleString() })
     // Cards crop wide pictures, which enlarges them. The full picture is used where the small copy would look soft.
     const wide = Math.max(clientWidth, clientHeight * (image.width || 1) / (image.height || 1)) * devicePixelRatio
-    if (!view.src) view.src = wide > 1200 ? `/images/${image.file}` : small(image)
+    if (wide > 1200) { if (!view.src.includes('/images/')) view.src = `/images/${image.file}` } else if (!view.src) view.src = small(image)
   }
 }
 
@@ -597,6 +614,8 @@ $('unload').onclick = () => { $('sure-title').textContent = `${$('unload').title
 $('sure').onclose = guard(async () => { if ($('sure').returnValue === 'yes') await post('unload') })
 $('sure').onclick = event => { if (event.target === $('sure')) $('sure').close('') }
 $('more').onclick = () => setPage('settings')
+for (const button of document.querySelectorAll('.layouts button')) button.onclick = () => setLayout(button.dataset.layout)
+setLayout(localStorage.getItem('layout') === 'list' ? 'list' : 'cards')
 $('back').onclick = () => setPage('words')
 $('every').onclick = () => setPage('all')
 $('row').addEventListener('scroll', swallow, { passive: true })
