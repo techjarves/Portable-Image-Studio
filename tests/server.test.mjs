@@ -177,6 +177,13 @@ test('the memory a model takes is read from the engine and the graphics card', a
   assert.equal(cardMemory(''), null)
 })
 
+test('a model is recommended only where it suits the memory', async () => {
+  const { suits, allModels } = await load('models.mjs')
+  const named = (engine, gb) => allModels().filter(item => suits(item, engine, gb * 2 ** 30)).map(item => item.id)
+  for (const [engine, gb] of [['metal', 16], ['cpu', 15.5], ['cuda', 8], ['cuda', 12], ['cuda', 15.99]]) assert.deepEqual(named(engine, gb), ['flux2-klein-4b'], `${engine} ${gb}`)
+  for (const [engine, gb] of [['metal', 8], ['metal', 24], ['cuda', 6], ['cuda', 24], ['vulkan', 0]]) assert.deepEqual(named(engine, gb), [], `${engine} ${gb}`)
+})
+
 test('several pictures download as one zip that opens', async () => {
   const gallery = await load('gallery.mjs'), { sendZip } = await load('zip.mjs')
   const first = gallery.saveImage(Buffer.from('first picture'), { seed: 21 }), second = gallery.saveImage(Buffer.from('second'), { seed: 22 })

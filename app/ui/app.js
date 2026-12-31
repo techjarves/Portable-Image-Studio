@@ -471,7 +471,7 @@ const logo = item => make('span', { className: 'logo' }, make('img', { src: logo
 let modelsKey = ''
 function drawModels() {
   const { download } = state
-  const key = JSON.stringify([state.models, state.settings.modelId, download?.modelId, download?.phase, !!download])
+  const key = JSON.stringify([state.models, state.recommended, state.settings.modelId, download?.modelId, download?.phase, !!download])
   if (key !== modelsKey) {
     modelsKey = key
     const focus = document.activeElement?.dataset?.focus
@@ -493,7 +493,7 @@ function drawModels() {
         action.lastChild.id = 'power'
       }
       else button('Use this', () => useModel(item))
-      return make('article', { className: 'model panel' }, make('div', { className: 'face' }, logo(item), make('span', { className: 'weight', textContent: item.size ? `Size ${gigabytes(item.size)}` : '' })), make('h3', { textContent: item.name }), make('p', { textContent: item.summary }), make('p', { className: 'rule' }, licence(item)), action)
+      return make('article', { className: 'model panel' }, make('div', { className: 'face' }, logo(item), make('span', { className: 'weight', textContent: item.size ? `Size ${gigabytes(item.size)}` : '' })), make('h3', { textContent: item.name }, ...(item.id === state.recommended ? [make('span', { className: 'tip', textContent: 'Recommended', title: 'Suits the memory of this computer' })] : [])), make('p', { textContent: item.summary }), make('p', { className: 'rule' }, licence(item)), action)
     }))
     if (focus) [...document.querySelectorAll('[data-focus]')].find(node => node.dataset.focus === focus)?.focus()
   }

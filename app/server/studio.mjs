@@ -6,7 +6,7 @@ import * as machine from './machine.mjs'
 import * as engine from './engine.mjs'
 import * as gallery from './gallery.mjs'
 import { chooseFolder } from './picker.mjs'
-import { allModels, findModel, publicModel } from './models.mjs'
+import { allModels, findModel, publicModel, suits } from './models.mjs'
 import { cancelDownload, downloadState, startDownload } from './downloads.mjs'
 
 const settingsFile = path.join(DATA, 'settings.json')
@@ -53,7 +53,7 @@ const describeFolder = () => {
 }
 
 export const snapshot = () => ({
-  settings, models, notice, pictures: describeFolder(), now: Date.now(),
+  settings, models, recommended, notice, pictures: describeFolder(), now: Date.now(),
   computer: { name: machine.gpuName, engine: engine.activeEngine || machine.preferredEngine || null },
   loaded: engine.loadedModel(), memory: engine.loadedMemory(), job: current(), queue: queue.map(describe),
   loading: active?.kind === 'load' ? { modelId: active.model.id, part: active.part ?? 0 } : null, download: downloadState(),
@@ -61,6 +61,13 @@ export const snapshot = () => ({
 
 const send = (type, data) => { for (const listener of listeners) listener(type, data) }
 const changed = () => send('state', snapshot())
+
+// Which model to recommend depends on the memory of this computer, or of its graphics card.
+let recommended = null
+if (machine.preferredEngine) engine.memoryTotal(machine.preferredEngine).then(memory => {
+  recommended = allModels().find(model => suits(model, machine.preferredEngine, memory))?.id || null
+  if (recommended) changed()
+})
 engine.whenStopped(changed)
 export function subscribe(listener) {
   listeners.add(listener)

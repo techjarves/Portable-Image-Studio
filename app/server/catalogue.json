@@ -80,6 +80,7 @@
     {
       "id": "flux2-klein-4b",
       "name": "FLUX.2 klein 4B",
+      "suits": { "shared": [16, 16], "card": [8, 16] },
       "summary": "Smaller and quicker. Creates and edits.",
       "license": "Apache 2.0",
       "commercial": true,

@@ -86,7 +86,7 @@ export function cardMemory(text) {
   const [size] = sizes
   return sizes.size === 1 && size > 0 ? size * 1048576 : null
 }
-async function memoryTotal(id) {
+export async function memoryTotal(id) {
   if (id === 'metal' || id === 'cpu') return os.totalmem()
   if (id !== 'cuda') return null
   const tool = OS === 'windows' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'nvidia-smi.exe') : 'nvidia-smi'
