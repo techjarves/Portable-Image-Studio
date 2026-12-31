@@ -1,5 +1,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import http from 'node:http'
+import https from 'node:https'
 import path from 'node:path'
 import { once } from 'node:events'
 import { MODELS } from './paths.mjs'
@@ -53,6 +55,19 @@ export async function startDownload(model, changed) {
   }
 }
 
+// Model files come over HTTP/1.1. The built-in fetch picks HTTP/2, which stayed under 1 MB/s on a line that carried 6.
+async function request(url, options, hops = 5) {
+  const response = await new Promise((resolve, reject) => {
+    (url.startsWith('https:') ? https : http).get(url, options, resolve).on('error', reject)
+  })
+  if (![301, 302, 303, 307, 308].includes(response.statusCode) || !response.headers.location) return response
+  response.destroy()
+  if (!hops) throw new Error('The download site sent too many redirects.')
+  const next = new URL(response.headers.location, url).href
+  if (url.startsWith('https:') && !next.startsWith('https:')) throw new Error('The download site sent an unsafe redirect.')
+  return request(next, options, hops - 1)
+}
+
 async function fetchFile(file, signal, progress, phase) {
   const part = `${file.path}.part`
   fs.mkdirSync(path.dirname(file.path), { recursive: true })
@@ -72,14 +87,14 @@ async function fetchFile(file, signal, progress, phase) {
         // Give up on a connection that goes quiet, then resume from what arrived.
         const stall = new AbortController()
         let timer = setTimeout(() => stall.abort(), 60000)
-        const response = await fetch(file.url, { signal: AbortSignal.any([signal, stall.signal]), headers: have ? { Range: `bytes=${have}-` } : {} })
-        if (!response.ok) throw new Error(`The download site answered with error ${response.status}.`)
-        if (have && response.status !== 206) { fs.rmSync(part); await response.body.cancel(); clearTimeout(timer); continue }
+        const response = await request(file.url, { signal: AbortSignal.any([signal, stall.signal]), headers: have ? { Range: `bytes=${have}-` } : {} })
+        if (![200, 206].includes(response.statusCode)) { response.destroy(); clearTimeout(timer); throw new Error(`The download site answered with error ${response.statusCode}.`) }
+        if (have && response.statusCode !== 206) { fs.rmSync(part); response.destroy(); clearTimeout(timer); continue }
         const out = fs.createWriteStream(part, { flags: 'a' })
         const failed = new Promise((_, reject) => out.once('error', reject))
         failed.catch(() => {})
         try {
-          for await (const chunk of response.body) {
+          for await (const chunk of response) {
             clearTimeout(timer)
             timer = setTimeout(() => stall.abort(), 60000)
             hash.update(chunk)

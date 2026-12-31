@@ -21,6 +21,7 @@ const sha256 = crypto.createHash('sha256').update(content).digest('hex')
 let requests = []
 const server = http.createServer((req, res) => {
   requests.push(req.headers.range || 'full')
+  if (req.url === '/moved') return res.writeHead(302, { Location: '/file' }).end()
   const from = Number(/bytes=(\d+)-/.exec(req.headers.range)?.[1] || 0)
   const body = content.subarray(from)
   if (req.url === '/ignores-range') return res.writeHead(200, { 'Content-Length': content.length }).end(content)
@@ -52,6 +53,16 @@ test('a server without resume support restarts the file', async () => {
   fs.writeFileSync(`${saved('restart')}.part`, content.subarray(0, 1000))
   await startDownload(model('restart', '/ignores-range'), () => {})
   assert.deepEqual(fs.readFileSync(saved('restart')), content)
+})
+
+test('a resumed download follows a redirect and still asks for the rest only', async () => {
+  const { startDownload } = await load('downloads.mjs')
+  fs.mkdirSync(path.dirname(saved('moved')), { recursive: true })
+  fs.writeFileSync(`${saved('moved')}.part`, content.subarray(0, 1000))
+  requests = []
+  await startDownload(model('moved', '/moved'), () => {})
+  assert.deepEqual(fs.readFileSync(saved('moved')), content)
+  assert.deepEqual(requests, ['bytes=1000-', 'bytes=1000-'])
 })
 
 test('a stopped download keeps its part and never looks installed', async () => {
