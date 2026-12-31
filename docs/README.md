@@ -1,0 +1,75 @@
+# Portable Image Studio
+
+Create and edit images on your own computer. One folder works on Windows, Linux and macOS, with no account and no cloud.
+
+## Start
+
+1. Copy the whole folder to your computer or an external drive. exFAT drives work.
+2. Start it:
+   - **Windows:** double-click `windows.bat`
+   - **macOS:** open Terminal, type `bash `, drag `mac.sh` into the window and press Return
+   - **Linux:** run `bash linux.sh` in a terminal
+3. The first start on each system downloads what that system needs. After that it works offline.
+4. Your browser opens. Download a model, describe a picture and choose Generate.
+
+Keep the terminal window open while you use the app. Close it to stop.
+
+## What your computer needs
+
+| System | Needed |
+|---|---|
+| Windows | Windows 10 or 11, 64-bit. A current graphics driver. If Microsoft's Visual C++ runtime is missing, setup asks before opening Microsoft's installer. |
+| macOS | Apple Silicon and macOS 26 or newer |
+| Linux | 64-bit Intel or AMD, glibc 2.38 or newer (for example Ubuntu 24.04), `libatomic`, `libgomp`, and for graphics cards the driver and Vulkan loader |
+
+NVIDIA cards use CUDA, other cards use Vulkan, and Macs use Metal. Without a supported card, pictures are made on the processor, which is slow. AMD and Intel graphics cards have not been tested.
+
+## Models
+
+| Model | Download | Creates | Edits photos | License |
+|---|---|---|---|---|
+| Qwen Image 2.1 (default) | 12.3 GB | Yes | Yes | **Non-commercial use only** (Qwen Research License) |
+| FLUX.2 klein 4B | 5.4 GB | Yes | Yes | Apache 2.0, commercial use allowed |
+| Z-Image Turbo | 6.7 GB | Yes | No | Apache 2.0, commercial use allowed |
+
+FLUX.2 and Z-Image share one 2.5 GB file, so the second of the two is a smaller download.
+
+The Qwen files are a community version ([chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized)) with reduced content filtering. You are responsible for what you make with it.
+
+You can also put your own `.safetensors`, `.gguf` or `.ckpt` model in `models/custom`.
+
+## Measured speed
+
+One 1024 x 1024 picture with the model already loaded:
+
+| Computer | Model and quality | Time |
+|---|---|---|
+| Apple M5 Pro, 24 GB | Qwen Image 2.1, Fast (4 steps) | 30 s |
+| Apple M5 Pro, 24 GB | Qwen Image 2.1, Fine (8 steps) | 58 s |
+| Apple M5 Pro, 24 GB | Qwen Image 2.1, photo edit, Fast | 51 s |
+
+The first picture also loads the model, about 12 seconds more on that Mac.
+
+## Folders
+
+| Folder | Contents |
+|---|---|
+| `runtime/windows`, `runtime/linux`, `runtime/mac` | Programs downloaded for each system. Safe to delete; setup downloads them again. |
+| `models` | Models, shared by all systems |
+| `outputs` | Your pictures and their settings. Deleted pictures move to `outputs/deleted`. |
+| `data` | App settings and speed measurements per computer |
+
+## If something goes wrong
+
+- **Setup stopped:** start the launcher again. Downloads continue where they stopped.
+- **Repair on macOS or Linux:** `bash mac.sh --setup` or `bash linux.sh --setup`. On Windows, delete `runtime\windows\setup.json` and start again.
+- **Not enough memory:** choose a smaller size or close other apps that use the graphics card.
+- **Engine details:** `runtime/<system>/engine.log`
+
+## Privacy
+
+Pictures, photos and prompts stay on your computer. The app goes online only to download programs and models, and only its own page can use its local server.
+
+## Credits
+
+Image engine: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (MIT). Runs on [Node.js](https://nodejs.org). App license: see [LICENSE](LICENSE).

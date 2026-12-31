@@ -1,0 +1,110 @@
+// Runs the server modules from a temporary copy, against a local download server that misbehaves on purpose.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import { after, before, test } from 'node:test'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const source = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'app', 'server')
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'image studio test '))
+fs.cpSync(source, path.join(root, 'app', 'server'), { recursive: true })
+fs.mkdirSync(path.join(root, 'app', 'ui'), { recursive: true })
+fs.writeFileSync(path.join(root, 'app', 'ui', 'index.html'), 'hello')
+const load = name => import(pathToFileURL(path.join(root, 'app', 'server', name)))
+
+const content = crypto.randomBytes(3_000_000)
+const sha256 = crypto.createHash('sha256').update(content).digest('hex')
+let requests = []
+const server = http.createServer((req, res) => {
+  requests.push(req.headers.range || 'full')
+  const from = Number(/bytes=(\d+)-/.exec(req.headers.range)?.[1] || 0)
+  const body = content.subarray(from)
+  if (req.url === '/ignores-range') return res.writeHead(200, { 'Content-Length': content.length }).end(content)
+  res.writeHead(from ? 206 : 200, { 'Content-Length': body.length })
+  if (req.url === '/drops' && requests.length === 1) return res.write(body.subarray(0, 1_000_000), () => setTimeout(() => res.destroy(), 100))
+  if (req.url === '/slow') { res.write(body.subarray(0, 500_000)); return }
+  res.end(body)
+})
+let base
+before(async () => { await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); base = `http://127.0.0.1:${server.address().port}` })
+after(() => { server.closeAllConnections(); server.close(); fs.rmSync(root, { recursive: true, force: true }) })
+
+const model = (id, route, sum = sha256) => ({ id, files: [{ name: 'model.bin', url: base + route, size: content.length, sha256: sum }] })
+const saved = id => path.join(root, 'models', id, 'model.bin')
+
+test('a download that drops continues where it stopped', async () => {
+  const { startDownload } = await load('downloads.mjs')
+  requests = []
+  await startDownload(model('drops', '/drops'), () => {})
+  assert.deepEqual(fs.readFileSync(saved('drops')), content)
+  assert.equal(requests.length, 2)
+  assert.match(requests[1], /^bytes=[1-9]/)
+  assert.ok(!fs.existsSync(`${saved('drops')}.part`))
+})
+
+test('a server without resume support restarts the file', async () => {
+  const { startDownload } = await load('downloads.mjs')
+  fs.mkdirSync(path.dirname(saved('restart')), { recursive: true })
+  fs.writeFileSync(`${saved('restart')}.part`, content.subarray(0, 1000))
+  await startDownload(model('restart', '/ignores-range'), () => {})
+  assert.deepEqual(fs.readFileSync(saved('restart')), content)
+})
+
+test('a stopped download keeps its part and never looks installed', async () => {
+  const { startDownload, cancelDownload } = await load('downloads.mjs')
+  const { missingFiles } = await load('models.mjs')
+  const item = model('stopped', '/slow')
+  const running = startDownload(item, () => {})
+  await assert.rejects(startDownload(item, () => {}), /already running/)
+  setTimeout(cancelDownload, 500)
+  await assert.rejects(running, error => error.cancelled)
+  assert.equal(fs.statSync(`${saved('stopped')}.part`).size, 500_000)
+  assert.equal(missingFiles(item).length, 1)
+})
+
+test('a damaged file is never installed', { timeout: 60000 }, async () => {
+  const { startDownload } = await load('downloads.mjs')
+  await assert.rejects(startDownload(model('damaged', '/file', '0'.repeat(64)), () => {}), /damaged/)
+  assert.ok(!fs.existsSync(saved('damaged')))
+  assert.ok(!fs.existsSync(`${saved('damaged')}.part`))
+})
+
+test('pictures can be saved, deleted and restored, and nothing else can be reached', async () => {
+  const gallery = await load('gallery.mjs')
+  const first = gallery.saveImage(Buffer.from('one'), { seed: 7, prompt: 'a kite' })
+  const second = gallery.saveImage(Buffer.from('two'), { seed: 7, prompt: 'a kite' })
+  fs.writeFileSync(path.join(root, 'outputs', `._${first.file}`), 'junk')
+  assert.notEqual(first.file, second.file)
+  assert.equal(gallery.listImages().length, 2)
+  gallery.deleteImage(first.file)
+  assert.equal(gallery.listImages().length, 1)
+  gallery.restoreImage(first.file)
+  assert.equal(gallery.listImages().find(item => item.file === first.file).prompt, 'a kite')
+  assert.equal(gallery.imagePath('../data/settings.json'), null)
+  assert.throws(() => gallery.deleteImage('../../windows.bat'))
+})
+
+test('the server answers only its own page', async () => {
+  const child = spawn(process.execPath, [path.join(root, 'app', 'server', 'main.mjs')], { env: { ...process.env, PIS_NO_BROWSER: '1', PIS_PORT: '41977' } })
+  try {
+    const url = await new Promise((resolve, reject) => {
+      let text = ''
+      child.stdout.on('data', data => { text += data; const found = /http:\/\/127[^\s]+/.exec(text); if (found) resolve(found[0]) })
+      child.once('exit', () => reject(new Error('The server stopped early.')))
+    })
+    const status = (route, headers = {}, method = 'GET') => new Promise(resolve => http.request(url + route, { method, headers }, res => { res.resume(); resolve(res.statusCode) }).end())
+    const type = { 'Content-Type': 'application/json' }
+    assert.equal(await status('/'), 200)
+    assert.equal(await status('/api/state'), 200)
+    assert.equal(await status('/api/state', { Host: 'evil.example' }), 403)
+    assert.equal(await status('/api/state', { 'Sec-Fetch-Site': 'cross-site' }), 403)
+    assert.equal(await status('/api/notice/clear', { ...type, Origin: 'https://evil.example' }, 'POST'), 403)
+    assert.equal(await status('/api/notice/clear', { 'Content-Type': 'text/plain' }, 'POST'), 403)
+    assert.equal(await status('/api/notice/clear', { ...type, Origin: url }, 'POST'), 200)
+    assert.equal(await status('/..%2fserver%2fmain.mjs'), 404)
+  } finally { child.kill() }
+})

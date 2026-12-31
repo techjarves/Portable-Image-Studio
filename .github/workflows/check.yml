@@ -1,0 +1,45 @@
+name: Check
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  setup:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, folder: linux }
+          - { os: windows-2025, folder: windows }
+          - { os: macos-26, folder: mac }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      PIS_NO_BROWSER: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: First launch installs everything and the server answers
+        shell: bash
+        run: |
+          case "${{ matrix.folder }}" in
+            windows) (cmd //c windows.bat < /dev/null > launch.log 2>&1 &) ;;
+            *) (bash ${{ matrix.folder }}.sh > launch.log 2>&1 &) ;;
+          esac
+          for i in $(seq 1 600); do
+            curl -sf http://127.0.0.1:41730/api/state -o state.json && break
+            sleep 1
+          done
+          cat launch.log
+          cat "runtime/${{ matrix.folder }}/setup.json"
+          test -s state.json
+      - name: No links were created
+        shell: bash
+        run: test -z "$(find runtime -type l)"
+      - name: Server tests
+        shell: bash
+        run: |
+          node="runtime/${{ matrix.folder }}/node/bin/node"
+          [ -f "$node" ] || node="runtime/${{ matrix.folder }}/node/node.exe"
+          "$node" --test tests/server.test.mjs

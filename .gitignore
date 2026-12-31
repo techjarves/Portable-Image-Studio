@@ -1,0 +1,9 @@
+/runtime/
+/models/
+/outputs/
+/data/
+node_modules/
+*.part
+.DS_Store
+._*
+Thumbs.db

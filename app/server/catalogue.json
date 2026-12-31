@@ -1,0 +1,173 @@
+{
+  "models": [
+    {
+      "id": "qwen-image-2.1",
+      "name": "Qwen Image 2.1",
+      "summary": "Best for realistic pictures, readable lettering and photo edits.",
+      "license": "Qwen Research License",
+      "commercial": false,
+      "licenseUrl": "https://huggingface.co/Qwen/Qwen-Image-2.1",
+      "canEdit": true,
+      "maxPhotos": 3,
+      "baseSize": 1024,
+      "multiple": 32,
+      "sampler": "er_sde",
+      "scheduler": "simple",
+      "engineArgs": [
+        "--rng",
+        "cpu"
+      ],
+      "modes": [
+        {
+          "id": "fast",
+          "name": "Fast",
+          "steps": 4,
+          "cfg": 1,
+          "lora": "chatrlabs-omni-turbo-v0.2-4step-fp32.safetensors"
+        },
+        {
+          "id": "fine",
+          "name": "Fine",
+          "steps": 8,
+          "cfg": 1,
+          "lora": "chatrlabs-omni-turbo-v0.2-8step-fp32.safetensors"
+        }
+      ],
+      "defaultMode": "fast",
+      "files": [
+        {
+          "name": "qwen-image-2.1-omni-v0.2-Q4_K_M.gguf",
+          "url": "https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/resolve/6d245fa6e52a44501a3ed14c4f8ea50dc11157eb/omni_v0.2/qwen-image-2.1-omni-v0.2-Q4_K_M.gguf",
+          "size": 4474346272,
+          "sha256": "aa9d9039e239e5a0d81e5660e1bc4374cc01f65a7fdcec96388b170d48e96a03",
+          "flag": "--diffusion-model"
+        },
+        {
+          "name": "Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+          "url": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/f982a07559d4a2f6c8744d840bf6fccab30eea96/Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+          "size": 5027784800,
+          "sha256": "67d1659bfe71b89d50b45a4ad1a9e5b997e5bb16ce5da66a6a6167abd569e9e2",
+          "flag": "--llm"
+        },
+        {
+          "name": "mmproj-Qwen3VL-8B-Instruct-Q8_0.gguf",
+          "url": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/f982a07559d4a2f6c8744d840bf6fccab30eea96/mmproj-Qwen3VL-8B-Instruct-Q8_0.gguf",
+          "size": 752289728,
+          "sha256": "c6ba85508d82f42590e6eb77d5340369ab6fecf107a7561d809523d8aa5f3bfd",
+          "flag": "--llm_vision"
+        },
+        {
+          "name": "qwen_image_2.1_vae_bf16.safetensors",
+          "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/vae/qwen_image_2.1_vae_bf16.safetensors",
+          "size": 675509688,
+          "sha256": "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9",
+          "flag": "--vae"
+        },
+        {
+          "name": "chatrlabs-omni-turbo-v0.2-4step-fp32.safetensors",
+          "url": "https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/resolve/6d245fa6e52a44501a3ed14c4f8ea50dc11157eb/omni_v0.2/chatrlabs-omni-turbo-v0.2-4step-fp32.safetensors",
+          "size": 671150696,
+          "sha256": "e578eab5051599d5231ca11e6695386d604d737b324b49140a206e77890a7e47"
+        },
+        {
+          "name": "chatrlabs-omni-turbo-v0.2-8step-fp32.safetensors",
+          "url": "https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized/resolve/6d245fa6e52a44501a3ed14c4f8ea50dc11157eb/omni_v0.2/chatrlabs-omni-turbo-v0.2-8step-fp32.safetensors",
+          "size": 671150696,
+          "sha256": "cc3ede9ea9c73f37c599a1de3f19406c5a243ea0646a5efe7123d5ae8e8c2aa4"
+        }
+      ]
+    },
+    {
+      "id": "flux2-klein-4b",
+      "name": "FLUX.2 klein 4B",
+      "summary": "Smaller and quicker. Creates and edits, and allows commercial use.",
+      "license": "Apache 2.0",
+      "commercial": true,
+      "licenseUrl": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B",
+      "canEdit": true,
+      "maxPhotos": 3,
+      "baseSize": 1024,
+      "multiple": 32,
+      "sampler": "euler",
+      "modes": [
+        {
+          "id": "fast",
+          "name": "Fast",
+          "steps": 4,
+          "cfg": 1
+        }
+      ],
+      "defaultMode": "fast",
+      "files": [
+        {
+          "name": "flux-2-klein-4b-Q4_K_M.gguf",
+          "url": "https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF/resolve/a09d5bb51ac4000ccd9643d10e9db3ed14200508/flux-2-klein-4b-Q4_K_M.gguf",
+          "size": 2604311104,
+          "sha256": "0b25d143c8469b342bc5af3bce92b783bf6b0636d285f7b2f75e38af63af9a15",
+          "flag": "--diffusion-model"
+        },
+        {
+          "name": "Qwen3-4B-Q4_K_M.gguf",
+          "url": "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/22c9fc8a8c7700b76a1789366280a6a5a1ad1120/Qwen3-4B-Q4_K_M.gguf",
+          "size": 2497281312,
+          "sha256": "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a",
+          "flag": "--llm",
+          "folder": "shared"
+        },
+        {
+          "name": "flux2-vae.safetensors",
+          "url": "https://huggingface.co/Comfy-Org/vae-text-encorder-for-flux-klein-4b/resolve/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/vae/flux2-vae.safetensors",
+          "size": 336211292,
+          "sha256": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
+          "flag": "--vae"
+        }
+      ]
+    },
+    {
+      "id": "z-image-turbo",
+      "name": "Z-Image Turbo",
+      "summary": "Photographic pictures from text only. Allows commercial use.",
+      "license": "Apache 2.0",
+      "commercial": true,
+      "licenseUrl": "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo",
+      "canEdit": false,
+      "maxPhotos": 0,
+      "baseSize": 1024,
+      "multiple": 32,
+      "sampler": "euler",
+      "modes": [
+        {
+          "id": "fast",
+          "name": "Fast",
+          "steps": 8,
+          "cfg": 1
+        }
+      ],
+      "defaultMode": "fast",
+      "files": [
+        {
+          "name": "z_image_turbo-Q4_K.gguf",
+          "url": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/c61c0e422dc8b541b7548cf33a4ef8302b0f8085/z_image_turbo-Q4_K.gguf",
+          "size": 3864250304,
+          "sha256": "14b375ab4f226bc5378f68f37e899ef3c2242b8541e61e2bc1aff40976086fbd",
+          "flag": "--diffusion-model"
+        },
+        {
+          "name": "Qwen3-4B-Q4_K_M.gguf",
+          "url": "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/22c9fc8a8c7700b76a1789366280a6a5a1ad1120/Qwen3-4B-Q4_K_M.gguf",
+          "size": 2497281312,
+          "sha256": "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a",
+          "flag": "--llm",
+          "folder": "shared"
+        },
+        {
+          "name": "ae.safetensors",
+          "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/vae/ae.safetensors",
+          "size": 335304388,
+          "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38",
+          "flag": "--vae"
+        }
+      ]
+    }
+  ]
+}

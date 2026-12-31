@@ -1,0 +1,204 @@
+// Runs the image engine as a private child process and talks to its job API.
+import { spawn, execFileSync } from 'node:child_process'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import net from 'node:net'
+import path from 'node:path'
+import { OS, RUNTIME } from './paths.mjs'
+import * as machine from './machine.mjs'
+import { engineArgs, isInstalled } from './models.mjs'
+
+const exe = OS === 'windows' ? 'sd-server.exe' : 'sd-server'
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+let child = null
+let base = ''
+let key = ''
+let loadedId = null
+let extraArgs = null
+let tail = []
+export let activeEngine = null
+
+function environment(dir) {
+  const env = { ...process.env }
+  const name = { linux: 'LD_LIBRARY_PATH', mac: 'DYLD_LIBRARY_PATH' }[OS]
+  if (name) env[name] = [dir, env[name]].filter(Boolean).join(path.delimiter)
+  return env
+}
+
+export function detectDevice() {
+  const id = machine.preferredEngine
+  if (!id) return ''
+  const dir = path.join(RUNTIME, 'engine', id)
+  try {
+    const text = execFileSync(path.join(dir, exe), ['--list-devices'], { cwd: dir, env: environment(dir), encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'ignore'] })
+    const devices = text.split(/\r?\n/).filter(line => line.includes('\t')).map(line => line.split('\t'))
+    return (devices.find(([name]) => !/^cpu/i.test(name)) || devices[0])?.[1]?.trim() || ''
+  } catch { return '' }
+}
+
+const freePort = () => new Promise((resolve, reject) => {
+  const probe = net.createServer().once('error', reject).listen(0, '127.0.0.1', () => {
+    const { port } = probe.address()
+    probe.close(() => resolve(port))
+  })
+})
+
+const lastLines = () => tail.join('\n')
+
+export function explain(text) {
+  if (/out of memory|failed to allocate|alloc.*fail|OutOfDeviceMemory|insufficient memory|ErrorOutOf/i.test(text)) {
+    return { code: 'memory', message: 'This picture needed more memory than the computer has free. Try a smaller size, or close other apps that use the graphics card.' }
+  }
+  return { code: 'engine', message: 'The image engine stopped unexpectedly. Try again; if it keeps happening, the details are in engine.log.' }
+}
+
+async function launch(id, model, args, signal) {
+  const dir = path.join(RUNTIME, 'engine', id)
+  const port = await freePort()
+  key = crypto.randomBytes(24).toString('hex')
+  const keyFile = path.join(RUNTIME, 'engine.key')
+  fs.writeFileSync(keyFile, key, { mode: 0o600 })
+  tail = []
+  const log = fs.createWriteStream(path.join(RUNTIME, 'engine.log'))
+  log.on('error', () => {})
+  const proc = spawn(path.join(dir, exe), ['--listen-ip', '127.0.0.1', '--listen-port', String(port), '--api-key-file', keyFile, '--eager-load', ...engineArgs(model), ...args],
+    { cwd: dir, env: environment(dir), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+  child = proc
+  const keep = data => {
+    log.write(data)
+    tail = [...tail, ...String(data).split(/[\r\n]+/)].filter(Boolean).slice(-80)
+  }
+  proc.stdout.on('data', keep)
+  proc.stderr.on('data', keep)
+  let ended = false
+  proc.once('error', error => { ended = true; keep(String(error)) })
+  proc.once('exit', () => { ended = true; log.end(); if (child === proc) { child = null; loadedId = null; activeEngine = null } })
+  base = `http://127.0.0.1:${port}`
+  try {
+    for (;;) {
+      if (signal?.aborted) throw Object.assign(new Error('Cancelled'), { cancelled: true })
+      if (ended) throw Object.assign(new Error(lastLines()), explain(lastLines()))
+      try { if ((await call('/sdcpp/v1/capabilities')).ok) break } catch { /* still loading */ }
+      await sleep(150)
+    }
+  } catch (error) { await stopEngine(); throw error } finally { fs.rmSync(keyFile, { force: true }) }
+  loadedId = model.id
+  extraArgs = args.join(' ')
+  activeEngine = id
+}
+
+const call = (route, options = {}) => fetch(base + route, {
+  ...options, headers: { 'X-Api-Key': key, 'Content-Type': 'application/json', ...options.headers }, signal: AbortSignal.timeout(20000),
+})
+
+export async function stopEngine() {
+  const proc = child
+  if (!proc) return
+  const gone = new Promise(resolve => proc.once('exit', resolve))
+  proc.kill()
+  await Promise.race([gone, sleep(4000)])
+  if (proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL')
+}
+export function killEngineNow() { child?.kill('SIGKILL') }
+
+export const isLoaded = model => !!child && loadedId === model.id
+
+const tuneKey = (id, model) => `${id}|${model.id}`
+const argsFor = (id, model) => machine.tuned(tuneKey(id, model))?.args || CANDIDATES[id]?.[0] || []
+
+export async function ensureModel(model, signal) {
+  if (isLoaded(model) && extraArgs === argsFor(activeEngine, model).join(' ')) return
+  if (!isInstalled(model)) throw Object.assign(new Error('Download this model first.'), { code: 'missing', status: 409 })
+  const order = [machine.preferredEngine, ...machine.engines.filter(id => id !== machine.preferredEngine)].filter(Boolean)
+  if (!order.length) throw Object.assign(new Error('Setup has not finished. Close this window and start the app again.'), { code: 'setup' })
+  await stopEngine()
+  let failure
+  for (const id of order) {
+    try { return await launch(id, model, argsFor(id, model), signal) } catch (error) {
+      if (error.cancelled || error.code === 'memory') throw error
+      failure = error
+    }
+  }
+  throw failure
+}
+
+// One picture. onProgress receives { stage, step, steps, elapsed, preview }.
+export async function generate(model, request, signal, onProgress = () => {}) {
+  const mode = model.modes.find(item => item.id === request.mode) || model.modes[0]
+  const body = {
+    prompt: request.prompt, negative_prompt: request.negative || '', width: request.width, height: request.height,
+    seed: request.seed, batch_count: 1, embed_image_metadata: false, ref_images: request.photos || [],
+    sample_params: {
+      sample_steps: request.steps || mode.steps, guidance: { txt_cfg: request.cfg ?? mode.cfg },
+      ...(model.sampler && { sample_method: model.sampler }), ...(model.scheduler && { scheduler: model.scheduler }),
+    },
+    lora: mode.lora ? [{ path: mode.lora, multiplier: 1 }] : [],
+    preview: request.preview === false ? 'none' : 'proj', preview_interval: 1, output_format: 'png', output_compression: 90,
+  }
+  const submitted = await call('/sdcpp/v1/img_gen', { method: 'POST', body: JSON.stringify(body) })
+  const accepted = await submitted.json().catch(() => ({}))
+  if (!submitted.ok) throw Object.assign(new Error(accepted.message || accepted.error?.message || accepted.error || 'The engine refused these settings.'), { code: 'settings' })
+
+  let shown = ''
+  let asked = false
+  for (;;) {
+    if (signal?.aborted && !asked) { asked = true; await call(`/sdcpp/v1/jobs/${accepted.id}/cancel`, { method: 'POST' }).catch(() => {}) }
+    let job
+    try { job = await (await call(`/sdcpp/v1/jobs/${accepted.id}`)).json() } catch (error) {
+      if (!child) { if (asked) throw Object.assign(new Error('Cancelled'), { cancelled: true }); throw Object.assign(new Error(lastLines()), explain(lastLines())) }
+      await sleep(300)
+      continue
+    }
+    if (job.status === 'completed') {
+      return { png: Buffer.from(job.result.images[0].b64_json, 'base64'), ms: job.completed - job.started }
+    }
+    if (job.status === 'cancelled') throw Object.assign(new Error('Cancelled'), { cancelled: true })
+    if (job.status === 'failed') throw Object.assign(new Error(job.error?.message), explain(`${job.error?.message}\n${lastLines()}`))
+    const progress = job.progress || {}
+    const mark = job.preview ? `${job.preview.pass}/${job.preview.step}` : ''
+    onProgress({
+      stage: progress.stage || 'preparing', step: progress.stage === 'sampling' ? progress.completed : null, steps: progress.total, elapsed: progress.elapsed_ms || 0,
+      preview: mark && mark !== shown ? job.preview.b64_json : undefined,
+    })
+    shown = mark
+    await sleep(250)
+  }
+}
+
+// Settings worth comparing on each kind of engine. The first entry is used until a test finds a faster one.
+const CANDIDATES = {
+  cuda: [[], ['--attn-type', 'flash'], ['--attn-type', 'auto,diffusion=sage'], ['--conv-direct', 'on']],
+  vulkan: [[], ['--attn-type', 'off'], ['--conv-direct', 'on']],
+  metal: [['--conv-direct', 'on']],
+  cpu: [[]],
+}
+
+export async function tune(model, signal, report) {
+  await ensureModel(model, signal)
+  const id = activeEngine
+  const options = CANDIDATES[id] || [[]]
+  const request = { prompt: 'a red bicycle against a white wall', width: model.baseSize, height: model.baseSize, seed: 7, mode: model.defaultMode, preview: false }
+  const results = []
+  for (const [index, args] of options.entries()) {
+    report({ index, count: options.length })
+    try {
+      await stopEngine()
+      await launch(id, model, args, signal)
+      await generate(model, { ...request, width: 256, height: 256, steps: 1 }, signal)
+      results.push({ args, ms: (await generate(model, request, signal)).ms })
+    } catch (error) {
+      if (error.cancelled) throw error
+      results.push({ args, error: error.message.slice(-300) })
+    }
+  }
+  const timed = results.filter(item => item.ms)
+  if (!timed.length) throw Object.assign(new Error('None of the settings worked.'), { code: 'engine' })
+  const fastest = timed.reduce((a, b) => b.ms < a.ms ? b : a)
+  // Ignore differences small enough to be noise.
+  const plain = timed.find(item => item.args === options[0])
+  const best = plain && plain.ms <= fastest.ms * 1.03 ? plain : fastest
+  machine.setTuned(tuneKey(id, model), { args: best.args, ms: best.ms, results, date: new Date().toISOString() })
+  await ensureModel(model, signal)
+  return { engine: id, best, results }
+}
