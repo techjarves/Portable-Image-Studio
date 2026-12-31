@@ -10,7 +10,8 @@ const store = JSON.parse(localStorage.getItem('draft') || '{}')
 const form = { shape: 'wide', mode: '', count: 1, steps: '', seed: '', ...store.form }
 let state = null, images = [], shown = null, photos = [], centreCard = null, sample = null, clock = 0, activePreview = null, statusText = '', offline = false, arriving = 0, awaited = 0, finished = ''
 
-prompt.value = store.prompt || ''
+// A refresh starts with an empty box. Only the choices, such as shape and quality, are remembered.
+prompt.value = ''
 
 async function post(route, data = {}) {
   let response
@@ -20,7 +21,7 @@ async function post(route, data = {}) {
   return answer
 }
 const guard = action => async event => { try { await action(event) } catch (error) { showNotice(error.message) } }
-const saveDraft = () => localStorage.setItem('draft', JSON.stringify({ prompt: prompt.value, form }))
+const saveDraft = () => localStorage.setItem('draft', JSON.stringify({ form }))
 const make = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node }
 const gigabytes = bytes => `${(bytes / 1e9).toFixed(1)} GB`
 const spoken = seconds => seconds < 90 ? `${Math.max(1, Math.round(seconds))} s` : `${Math.round(seconds / 60)} min`
