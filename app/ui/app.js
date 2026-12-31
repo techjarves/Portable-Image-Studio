@@ -1,4 +1,4 @@
-import { hueOf, pixels, veilFor } from './look.js'
+import { hueOf, pixels } from './look.js'
 
 const $ = id => document.getElementById(id)
 const { body } = document
@@ -43,8 +43,6 @@ function tint() {
   if (!sample) return
   // The bundled first picture keeps the plum sheet it was designed with.
   root.style.setProperty('--hue', picture.src.endsWith(FIRST) ? 0 : hueOf(sample))
-  const title = veilFor(sample, { top: 0, bottom: innerHeight }, 4.5)
-  for (const [name, value] of [['--title-veil', title.veil], ['--title-blend', title.blend]]) root.style.setProperty(name, value)
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
@@ -59,7 +57,6 @@ async function showPicture(url) {
   picture.src = url
   await picture.decode().catch(() => {})
   if (turn !== pictureTurn) return
-  root.style.setProperty('--shown', `url("${new URL(url, location.href)}")`)
   sample = pixels(picture)
   body.classList.add('still')
   layout(); tint()
@@ -77,6 +74,7 @@ function setView(view) {
 }
 function setPage(page) {
   body.dataset.page = page
+  $('where').textContent = page === 'all' ? 'All pictures' : 'Portable Image Studio'
   if (body.dataset.view !== 'write') setView('write')
   if (page === 'words') { fit(); focusPrompt() } else $('back').focus()
   if (page === 'all') { $('find').value = ''; drawAll(); $('find').closest('.page').scrollTop = 0; if (matchMedia('(hover: hover)').matches) $('find').focus({ preventScroll: true }) }
@@ -484,57 +482,31 @@ function tileFor(image) {
   const view = make('img', { alt: '', loading: 'lazy', decoding: 'async' })
   const node = make('div', { className: 'tile' },
     make('button', { type: 'button', className: 'show', ariaLabel: `Show: ${words}`, onclick: () => openImage(image) }, view),
-    make('div', { className: 'tag' }, make('b', { textContent: words, title: words }), make('div', {},
-      make('button', { type: 'button', className: 'text change', textContent: 'Edit this', onclick: guard(() => editImage(image)) }),
-      make('a', { className: 'text', textContent: 'Save', href: `/images/${image.file}`, download: image.file }),
-      make('button', { type: 'button', className: 'text', textContent: 'Delete', onclick: guard(() => removeImage(image)) }))))
+    make('div', { className: 'tag' }, make('b', { textContent: words }), make('div', {},
+      make('button', { type: 'button', className: 'change', textContent: 'Edit this', onclick: guard(() => editImage(image)) }),
+      make('a', { textContent: 'Save', href: `/images/${image.file}`, download: image.file }),
+      make('button', { type: 'button', textContent: 'Delete', onclick: guard(() => removeImage(image)) }))))
   tiles.set(image, node)
   return node
 }
-// Splits pictures into rows of about the wanted height. Every row, the last one too, fills the width.
-function rowsOf(list, width, height) {
-  const ratio = image => (image.width || 1) / (image.height || 1)
-  const total = list.reduce((sum, image) => sum + ratio(image), 0)
-  const count = Math.min(list.length, Math.max(1, Math.round(total * height / width))), rows = []
-  let row = [], used = 0
-  list.forEach((image, index) => {
-    row.push(image); used += ratio(image)
-    const left = list.length - index - 1, need = count - rows.length - 1
-    if (need > 0 && (left === need || used >= total / count * (rows.length + 1) - ratio(image) * .45)) { rows.push(row); row = [] }
-  })
-  if (row.length) rows.push(row)
-  return rows.map(items => ({ items: items.map(image => [image, ratio(image)]), ratio: items.reduce((sum, image) => sum + ratio(image), 0) }))
-}
-const GAP = 4
 function matches() {
   const words = $('find').value.toLowerCase().split(/\s+/).filter(Boolean)
   return images.filter(image => { const text = (image.prompt || image.file).toLowerCase(); return words.every(word => text.includes(word)) })
 }
 function drawAll() {
-  const wall = $('all'), width = wall.clientWidth, list = matches(), searching = $('find').value.trim()
-  if (body.dataset.page !== 'all' || !width) return
-  $('found').replaceChildren(searching ? `${list.length} of ${images.length}` : `${images.length || ''}`, ...(!searching && images.length > 1 ? [make('span', { textContent: '. Type to find one' })] : []))
-  const nodes = new Set(images.map(tileFor)), hits = new Set(list)
+  if (body.dataset.page !== 'all') return
+  const wall = $('all'), list = matches(), nodes = new Set(list.map(tileFor))
+  $('found').textContent = $('find').value.trim() ? `${list.length} of ${images.length}` : images.length === 1 ? '1 picture' : `${images.length} pictures`
   for (const node of [...wall.children]) if (!nodes.has(node)) node.remove()
-  images.forEach((image, index) => { const node = tileFor(image); if (wall.children[index] !== node) wall.insertBefore(node, wall.children[index] || null); node.classList.toggle('off', !hits.has(image)) })
-  if (!list.length) wall.append(make('p', { textContent: images.length ? 'No pictures with those words.' : 'Pictures you make appear here.' }))
-  const room = innerHeight - 116, height = width < 700 ? 150 : list.length <= 4 ? room * .8 : list.length <= 10 ? 330 : 255
-  let top = 0
-  for (const row of rowsOf(list, width, height)) {
-    const full = (width - GAP * (row.items.length - 1)) / row.ratio
-    // A tall picture on its own stays whole on the screen instead of filling the width.
-    const tall = row.ratio < 1.3 ? Math.min(room, full) : full
-    let left = 0
-    for (const [image, ratio] of row.items) {
-      const node = tileFor(image), wide = tall * ratio, view = node.querySelector('img')
-      Object.assign(node.style, { left: `${left}px`, top: `${top}px`, width: `${wide}px`, height: `${tall}px` })
-      const source = wide * devicePixelRatio > 1600 ? `/images/${image.file}` : small(image)
-      if (!view.src || (!view.src.includes('/images/') && source.startsWith('/images/'))) view.src = source
-      left += wide + GAP
-    }
-    top += tall + GAP
+  list.forEach((image, index) => { const node = tileFor(image); if (wall.children[index] !== node) wall.insertBefore(node, wall.children[index] || null) })
+  if (!list.length) return wall.append(make('p', { textContent: images.length ? 'No pictures with those words.' : 'Pictures you make appear here.' }))
+  const { clientWidth, clientHeight } = wall.firstChild
+  for (const image of list) {
+    const view = tileFor(image).querySelector('img')
+    // Cards crop wide pictures, which enlarges them. The full picture is used where the small copy would look soft.
+    const wide = Math.max(clientWidth, clientHeight * (image.width || 1) / (image.height || 1)) * devicePixelRatio
+    if (!view.src) view.src = wide > 1200 ? `/images/${image.file}` : small(image)
   }
-  wall.style.height = list.length ? `${top - GAP}px` : ''
 }
 
 async function openImage(image, lift = true) {
@@ -685,8 +657,6 @@ $('find').addEventListener('keydown', event => {
   // The first Esc clears the words, the next one leaves the page.
   if (event.key === 'Escape' && $('find').value) { event.stopPropagation(); $('find').value = ''; drawAll() }
 })
-let wallWidth = 0
-new ResizeObserver(() => { if ($('all').clientWidth !== wallWidth) { wallWidth = $('all').clientWidth; drawAll() } }).observe($('all'))
 
 addEventListener('keydown', event => {
   if ($('sure').open) return

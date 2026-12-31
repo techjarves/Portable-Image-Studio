@@ -5,10 +5,10 @@
 
 /* --hue comes from the current picture; everything else follows from it. */
 :root {
-  --hue: 5; --title-veil: .2; --title-blend: normal; --edge: 48px;
+  --hue: 5; --edge: 48px;
   --sheet: oklch(.93 .055 var(--hue)); --ink: oklch(.25 .08 var(--hue)); --soft: oklch(.42 .08 var(--hue));
   --field: oklch(.975 .02 var(--hue)); --line: oklch(.55 .07 var(--hue)); --ground: oklch(.86 .05 var(--hue));
-  --veil-ink: oklch(.3 .13 var(--hue)); --act: #ff6a1f; --act-ink: #2b0500; --bad: oklch(.45 .18 28);
+  --act: #ff6a1f; --act-ink: #2b0500; --bad: oklch(.45 .18 28);
   --ease: cubic-bezier(.2, .85, .25, 1);
   --spring: linear(0, .36 10%, .9 24%, 1.13 37%, 1.06 52%, .985 70%, 1);
   color-scheme: light;
@@ -16,7 +16,7 @@
 :root[data-mode="dark"] {
   --sheet: oklch(.243 .08 var(--hue)); --ink: oklch(.95 .025 var(--hue)); --soft: oklch(.8 .05 var(--hue));
   --field: oklch(.27 .08 var(--hue)); --line: oklch(.6 .07 var(--hue)); --ground: oklch(.15 .045 var(--hue));
-  --veil-ink: oklch(.98 .03 var(--hue)); --bad: oklch(.82 .12 40);
+  --bad: oklch(.82 .12 40);
   color-scheme: dark;
 }
 
@@ -116,7 +116,6 @@ textarea { display: block; width: 100%; height: 28px; max-height: 112px; padding
 .notice { margin-top: 10px; font-size: 16px; color: var(--bad); font-weight: 700; max-width: 75ch }
 
 .page { padding: 24px var(--edge) 48px; overflow: auto; min-height: 0 }
-h2, .find { color: transparent; background: linear-gradient(color-mix(in srgb, var(--veil-ink) calc(var(--title-veil) * 100%), transparent) 0 0), var(--shown) center 35% / cover, var(--shown) center 35% / cover; background-blend-mode: normal, var(--title-blend), normal; -webkit-background-clip: text; background-clip: text; font: 900 clamp(44px, 9vw, 128px)/1.36 "Dela Gothic One", system-ui, sans-serif; font-synthesis: none; letter-spacing: -.035em }
 h2 { width: fit-content; max-width: 100%; margin-bottom: 24px }
 .model { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 40px; align-items: center; padding: 24px 0; border-top: 2px solid var(--line) }
 .model h3 { font-size: 27px; line-height: 1.15; font-weight: 700 }
@@ -135,29 +134,29 @@ progress::-webkit-progress-bar { background: color-mix(in oklab, var(--line) 50%
 .settings input::placeholder { color: var(--soft); opacity: 1 }
 .settings #folder { overflow-wrap: anywhere } .two { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px }
 .settings small { font-size: 15px; font-weight: 500; color: var(--soft) } .settings p { margin-bottom: 14px }
-/* Models and Settings use the home screen's plain colours, whatever picture is open. */
-body:is([data-page="models"], [data-page="settings"]) { --sheet: #fafafa; --ink: #1c1820; --soft: #1c1820cc; --field: #1c182014; --line: #1c18202e; --raised: #fff; --bad: #a3241b }
-[data-mode="dark"] body:is([data-page="models"], [data-page="settings"]) { --sheet: #0e0d13; --ink: #fff; --soft: #ffffffc8; --field: #ffffff1f; --line: #ffffff2e; --raised: #35313e; --bad: #ffb09c }
-:is([data-page="models"], [data-page="settings"]) .toast { background: var(--raised); bottom: 40px }
-.page h2 { color: var(--ink); background: none; font: 600 34px/1.25 Figtree, system-ui, sans-serif; letter-spacing: -.01em }
+/* Models, Settings and All pictures use the home screen's plain colours, whatever picture is open. */
+body:not([data-page="words"]) { --sheet: #fafafa; --ink: #1c1820; --soft: #1c1820cc; --field: #1c182014; --line: #1c18202e; --raised: #fff; --bad: #a3241b }
+[data-mode="dark"] body:not([data-page="words"]) { --sheet: #0e0d13; --ink: #fff; --soft: #ffffffc8; --field: #ffffff1f; --line: #ffffff2e; --raised: #35313e; --bad: #ffb09c }
+body:not([data-page="words"]) .toast { background: var(--raised); bottom: 40px } body[data-page="all"] .toast { left: 50%; bottom: 100px; translate: -50% 0; white-space: nowrap }
+.page h2:not(.hidden) { font: 600 34px/1.25 Figtree, system-ui, sans-serif; letter-spacing: -.01em }
 .page .line { border: 0; background: var(--field); font-weight: 600; font-size: 16px; padding: 11px 20px } .page .line:hover { background: color-mix(in srgb, var(--ink) 22%, transparent); color: var(--ink) }
 .page .settings input[inputmode] { border: 0; border-radius: 99px; padding: 11px 18px }
 .page .model { border-top-width: 1px } #models { border-bottom-width: 1px }
-/* All pictures: the title is the search box, and rows of pictures run from edge to edge. */
-[data-page="all"] .top { position: absolute; right: 0; top: 0; z-index: 4; min-height: 0; padding: 0 var(--edge) 0 0; height: 116px } [data-page="all"] .top b { display: none }
-.page[data-name="all"] { padding: 0 }
-.seek { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 28px; height: 116px; padding: 0 calc(var(--edge) + 80px) 0 var(--edge); background: var(--sheet); transition: background-color .6s }
-.find { flex: 1; min-width: 0; border: 0; border-radius: 0; padding: 0; outline: 0; font-size: 84px; line-height: 1.3; caret-color: var(--act); text-overflow: ellipsis } .find::placeholder { color: transparent; opacity: 1 }
-.seek p { font-weight: 700; color: var(--soft); white-space: nowrap }
-.all { position: relative; overflow: hidden } .all > p { padding: 8px var(--edge) }
-.tile { position: absolute; overflow: hidden; background: var(--field); transition: left .5s var(--ease), top .5s var(--ease), width .5s var(--ease), height .5s var(--ease), opacity .25s, visibility .25s }
-.tile.off { opacity: 0; visibility: hidden }
-.show { display: block; width: 100%; height: 100% } .show img { display: block; width: 100%; height: 100%; object-fit: cover } .show:focus-visible { outline-offset: -4px; border-radius: 0 }
-.tag { position: absolute; inset: auto 0 0; padding: 11px 16px 9px; background: var(--sheet); transform: translateY(101%); visibility: hidden; transition: transform .35s var(--ease), background-color .6s, visibility 0s .35s }
-.tile:has(:focus-visible) .tag { transform: none; visibility: visible; transition: transform .35s var(--ease) }
-@media (hover: hover) { .tile:hover .tag { transform: none; visibility: visible; transition: transform .35s var(--ease) } }
-.tag b { display: block; font: 900 16px/1.35 "Dela Gothic One", system-ui, sans-serif; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.tag div { display: flex; flex-wrap: wrap; gap: 0 18px; font-size: 16px } .noedit .tag .change { display: none }
+/* All pictures: the home screen's cards in a grid, with the search box where the typing box is. */
+[data-page="all"] .top { padding: 16px 32px } .page[data-name="all"] { padding: 4px 32px 120px }
+.all { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px } .all > p { grid-column: 1 / -1; color: var(--soft) }
+.tile { position: relative; aspect-ratio: .76; border-radius: 32px; overflow: hidden; background: var(--field); isolation: isolate }
+.show { display: block; width: 100%; height: 100% } .show img { display: block; width: 100%; height: 100%; object-fit: cover }
+.tile:has(.show:focus-visible) { outline: 2px solid color-mix(in srgb, var(--ink) 50%, transparent); outline-offset: 3px } .show:focus-visible { outline: 0 }
+.tag { position: absolute; inset: auto 0 0; padding: 64px 20px 20px; color: #fff; background: linear-gradient(#0000, #000c); pointer-events: none }
+.tag b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 16px; font-weight: 600; line-height: 1.35 }
+.tag div { display: none; flex-wrap: wrap; gap: 8px; margin-top: 12px; pointer-events: auto } .tag :is(button, a) { padding: 7px 14px; border-radius: 99px; font-size: 15px; font-weight: 600; line-height: 1.4; color: #fff; text-decoration: none; background: #ffffff38; transition: background-color .2s } .tag :is(button, a):hover { background: #ffffff60 }
+.tag .change { background: #fff; color: #1c1820 } .tag .change:hover { background: #ffffffd0 } .tag :focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 99px } .noedit .tag .change { display: none }
+.tile:has(:focus-visible) .tag div { display: flex } @media (hover: hover) { .tile:hover .tag div { display: flex } }
+.seek { position: fixed; z-index: 3; left: 50%; bottom: 26px; translate: -50% 0; width: min(560px, 100% - 32px); height: 60px; padding: 0 22px; border-radius: 30px; display: flex; align-items: center; gap: 12px; background: var(--raised); box-shadow: 0 10px 40px #0005; cursor: text } .seek:focus-within { box-shadow: 0 10px 40px #0005, 0 0 0 2px color-mix(in srgb, var(--ink) 35%, transparent) }
+.seek svg { width: 20px; flex: none; color: var(--soft) } .seek input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; caret-color: var(--act) } .seek input::placeholder { color: var(--soft); opacity: 1 } .seek span { font-size: 15px; color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums }
+.shut { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--field); transition: background-color .2s } .shut:hover { background: color-mix(in srgb, var(--ink) 22%, transparent) } .shut:focus-visible { border-radius: 50% }
+:is(.seek, .shut) svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round } .shut svg { width: 19px }
 
 .strip { position: fixed; inset: 0 0 auto; display: flex; align-items: center; gap: 28px; background: var(--sheet); padding: 12px var(--edge); transform: translateY(-105%); visibility: hidden; transition: transform .7s var(--ease), background-color .6s, visibility 0s .7s }
 [data-view="picture"] .strip { transform: none; visibility: visible; transition: transform .7s .25s var(--ease), background-color .6s }
@@ -190,13 +189,12 @@ body:not([data-view="picture"]) .rail { visibility: hidden }
   .model { grid-template-columns: 1fr } .model .do { grid-column: 1; grid-row: auto; text-align: left; margin-top: 8px }
   .rail { --dot: 54px; --big: 84px; --all: 64px; bottom: 6px; right: 0 } .rail .every { font-size: 14px }
   .toast { bottom: 122px }
-  .seek, [data-page="all"] .top { height: 84px } .seek { gap: 14px; padding-right: calc(var(--edge) + 54px) } .find { font-size: clamp(28px, 8vw, 64px) }
 }
 @media (max-width: 900px) { .nav h1 { display: none } }
-@media (max-width: 640px) { .nav { flex-wrap: wrap; row-gap: 6px } .nav { row-gap: 4px } .nav::before { content: ""; order: 1; flex: 0 0 100% } .nav > button { order: 2 } }
-@media (max-width: 520px) { body { font-size: 16px } .seek span { display: none } .rail { max-width: 100vw; padding-left: var(--edge) } .choice label { padding: 7px 11px } .nav { gap: 20px; padding: 16px 20px 14px } .nav h1 { display: none } .card, .card:focus-visible { border-radius: 28px } .new strong { font-size: 24px } .box { margin: 20px auto 16px; border-radius: 26px; padding: 16px 16px 14px 20px } .chip { padding: 0 14px } #go { margin-left: auto; padding: 0 20px } .status { order: -1; flex: 0 0 100%; padding: 0; text-align: left } .status:empty { display: none } .acts { gap: 12px } .acts .go { padding: 9px 15px; font-size: 16px } }
+@media (max-width: 640px) { [data-page="all"] .top { padding: 12px 16px } .page[data-name="all"] { padding: 4px 16px 110px } .all { grid-template-columns: 1fr 1fr; gap: 12px } .tile { border-radius: 24px } .tag { padding: 50px 14px 14px } .tag b { font-size: 14px } .seek:has(input:placeholder-shown) span { display: none } .nav { flex-wrap: wrap; row-gap: 6px } .nav { row-gap: 4px } .nav::before { content: ""; order: 1; flex: 0 0 100% } .nav > button { order: 2 } }
+@media (max-width: 520px) { body { font-size: 16px } .rail { max-width: 100vw; padding-left: var(--edge) } .choice label { padding: 7px 11px } .nav { gap: 20px; padding: 16px 20px 14px } .nav h1 { display: none } .card, .card:focus-visible { border-radius: 28px } .new strong { font-size: 24px } .box { margin: 20px auto 16px; border-radius: 26px; padding: 16px 16px 14px 20px } .chip { padding: 0 14px } #go { margin-left: auto; padding: 0 20px } .status { order: -1; flex: 0 0 100%; padding: 0; text-align: left } .status:empty { display: none } .acts { gap: 12px } .acts .go { padding: 9px 15px; font-size: 16px } }
 @media (max-height: 620px) { .box { margin: 14px auto } .new svg, .new:not(.busy) small { display: none } .percent { font-size: 48px } .rail { --dot: 48px; --big: 70px; bottom: 2px } .toast { bottom: 100px } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important } [data-busy] #go::before { animation-duration: 4s } }
 /* On the home screen a message sits at the top, clear of the typing box. */
 [data-page="words"][data-view="write"] .toast { top: 64px; bottom: auto }
-@media (forced-colors: active) { .box { border: 1px solid } h2, .find, .find::placeholder { color: CanvasText; background: none } .choice label:has(:checked) { outline: 3px solid Highlight } }
+@media (forced-colors: active) { .box { border: 1px solid } .seek { border: 1px solid } .choice label:has(:checked) { outline: 3px solid Highlight } }
