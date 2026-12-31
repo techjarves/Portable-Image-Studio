@@ -70,9 +70,9 @@
     <div class="settings">
       <div class="panel new-ones">
         <h3>New pictures</h3>
-        <div><b id="count-title">How many pictures to make</b><fieldset class="choice" id="count" aria-labelledby="count-title" aria-describedby="count-note"></fieldset><small id="count-note">Different pictures from the same words. More take longer.</small></div>
-        <label>Steps<input id="steps" inputmode="numeric" placeholder="Automatic"><small>More steps take longer.</small></label>
-        <label>Seed<input id="seed" inputmode="numeric" placeholder="New each time"><small>The same seed, words and settings repeat a picture.</small></label>
+        <div class="pref"><span><b id="count-title">How many</b><small id="count-note">From the same words</small></span><fieldset class="choice" id="count" aria-labelledby="count-title" aria-describedby="count-note"></fieldset></div>
+        <label class="pref"><span><b>Steps</b><small>More take longer</small></span><input id="steps" inputmode="numeric" placeholder="Automatic"></label>
+        <label class="pref"><span><b>Seed</b><small>Repeats a picture</small></span><input id="seed" inputmode="numeric" placeholder="New each time"></label>
       </div>
       <div class="panel"><h3 id="theme-title">Theme</h3><fieldset class="choice" id="theme" aria-labelledby="theme-title"></fieldset></div>
       <div class="panel">
