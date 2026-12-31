@@ -2,17 +2,37 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { DATA, OUTPUTS, readJson, writeJson } from './paths.mjs'
 
-const TRASH = path.join(OUTPUTS, 'deleted')
 const THUMBS = path.join(DATA, 'thumbs')
 const VALID = /^[0-9]{8}-[0-9]{6}-[0-9]+(-[0-9]+)?\.png$/
 
-export const imagePath = name => VALID.test(name) ? path.join(OUTPUTS, name) : null
+// New pictures go to the chosen folder. Pictures in `outputs` and in folders chosen earlier stay where they are and are still shown.
+let chosen = null
+let earlier = []
+export function useFolders(folder, past = []) { chosen = folder; earlier = past }
+const usable = dir => { try { return fs.statSync(dir).isDirectory() } catch { return false } }
+// A chosen folder can be on a drive that is not plugged in. Until it is back, pictures are saved in `outputs`.
+export const saveFolder = () => chosen && usable(chosen) ? chosen : OUTPUTS
+const folders = () => [...new Set([chosen, OUTPUTS, ...earlier])].filter(dir => dir && usable(dir))
+const deletedIn = dir => path.join(dir, 'deleted')
+const folderOf = (name, inside = dir => dir) => folders().find(dir => fs.existsSync(path.join(inside(dir), name)))
+export function checkFolder(dir) {
+  const probe = path.join(dir, `.portable-image-studio-${process.pid}`)
+  try { fs.writeFileSync(probe, ''); fs.rmSync(probe) } catch { throw Object.assign(new Error('Pictures cannot be saved in that folder. Choose another one.'), { status: 400 }) }
+}
+
+export const imagePath = name => VALID.test(name) ? path.join(folderOf(name) || OUTPUTS, name) : null
 export const thumbPath = name => VALID.test(name) ? path.join(THUMBS, `${name}.webp`) : null
 const sidecar = file => file.replace(/\.png$/, '.json')
 
 export function listImages() {
-  return fs.readdirSync(OUTPUTS).filter(name => VALID.test(name)).sort().reverse()
-    .map(name => ({ prompt: '', ...readJson(sidecar(path.join(OUTPUTS, name)), {}), file: name, thumb: fs.existsSync(thumbPath(name)) }))
+  const found = new Map()
+  for (const dir of folders()) {
+    let names = []
+    try { names = fs.readdirSync(dir) } catch { /* the drive went away */ }
+    for (const name of names) if (VALID.test(name) && !found.has(name)) found.set(name, dir)
+  }
+  return [...found.keys()].sort().reverse()
+    .map(name => ({ prompt: '', ...readJson(sidecar(path.join(found.get(name), name)), {}), file: name, thumb: fs.existsSync(thumbPath(name)) }))
 }
 
 export function saveImage(buffer, details) {
@@ -20,12 +40,17 @@ export function saveImage(buffer, details) {
   const two = n => String(n).padStart(2, '0')
   const stamp = `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`
   let name = `${stamp}-${details.seed}.png`
-  for (let n = 2; fs.existsSync(path.join(OUTPUTS, name)); n++) name = `${stamp}-${details.seed}-${n}.png`
-  const file = path.join(OUTPUTS, name)
-  fs.writeFileSync(`${file}.tmp`, buffer)
-  fs.renameSync(`${file}.tmp`, file)
+  for (let n = 2; folderOf(name) || folderOf(name, deletedIn); n++) name = `${stamp}-${details.seed}-${n}.png`
   const saved = { ...details, created: now.toISOString() }
-  writeJson(sidecar(file), saved)
+  const write = dir => {
+    const file = path.join(dir, name)
+    fs.writeFileSync(`${file}.tmp`, buffer)
+    fs.renameSync(`${file}.tmp`, file)
+    writeJson(sidecar(file), saved)
+  }
+  // A full or unplugged drive must not cost a finished picture.
+  const dir = saveFolder()
+  try { write(dir) } catch (error) { if (dir === OUTPUTS) throw error; write(OUTPUTS) }
   return { ...saved, file: name }
 }
 
@@ -33,18 +58,20 @@ export function saveImage(buffer, details) {
 export function saveThumb(name, data) {
   const file = thumbPath(name)
   const match = /^data:image\/(?:webp|png);base64,([A-Za-z0-9+/=]+)$/.exec(data || '')
-  if (!file || !match || match[1].length > 400000 || !fs.existsSync(path.join(OUTPUTS, name))) return
+  if (!file || !match || match[1].length > 400000 || !folderOf(name)) return
   fs.mkdirSync(THUMBS, { recursive: true })
   fs.writeFileSync(file, Buffer.from(match[1], 'base64'))
 }
 
-// Deleting moves the picture to outputs/deleted, so it can be undone.
-function move(name, from, to) {
-  if (!VALID.test(name)) throw Object.assign(new Error('Unknown picture.'), { status: 404 })
+// Deleting moves the picture to `deleted` inside its own folder, so it can be undone.
+function move(name, start, end) {
+  const dir = VALID.test(name) && folderOf(name, start)
+  if (!dir) throw Object.assign(new Error('That picture is no longer in its folder.'), { status: 404 })
+  const from = start(dir), to = end(dir)
   fs.mkdirSync(to, { recursive: true })
   for (const item of [name, sidecar(name)]) {
     if (fs.existsSync(path.join(from, item))) fs.renameSync(path.join(from, item), path.join(to, item))
   }
 }
-export const deleteImage = name => move(name, OUTPUTS, TRASH)
-export const restoreImage = name => move(name, TRASH, OUTPUTS)
+export const deleteImage = name => move(name, dir => dir, deletedIn)
+export const restoreImage = name => move(name, deletedIn, dir => dir)

@@ -133,7 +133,16 @@ progress::-webkit-progress-bar { background: color-mix(in oklab, var(--line) 50%
 .settings legend { padding: 0; margin-bottom: 8px }
 .settings input[inputmode] { display: block; width: 100%; margin: 8px 0 6px; padding: 11px 14px; background: var(--field); border: 2px solid var(--line); border-radius: 8px; font-weight: 500 }
 .settings input::placeholder { color: var(--soft); opacity: 1 }
+.settings #folder { overflow-wrap: anywhere } .two { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px }
 .settings small { font-size: 15px; font-weight: 500; color: var(--soft) } .settings p { margin-bottom: 14px }
+/* Models and Settings use the home screen's plain colours, whatever picture is open. */
+body:is([data-page="models"], [data-page="settings"]) { --sheet: #fafafa; --ink: #1c1820; --soft: #1c1820cc; --field: #1c182014; --line: #1c18202e; --raised: #fff; --bad: #a3241b }
+[data-mode="dark"] body:is([data-page="models"], [data-page="settings"]) { --sheet: #0e0d13; --ink: #fff; --soft: #ffffffc8; --field: #ffffff1f; --line: #ffffff2e; --raised: #35313e; --bad: #ffb09c }
+:is([data-page="models"], [data-page="settings"]) .toast { background: var(--raised); bottom: 40px }
+.page h2 { color: var(--ink); background: none; font: 600 34px/1.25 Figtree, system-ui, sans-serif; letter-spacing: -.01em }
+.page .line { border: 0; background: var(--field); font-weight: 600; font-size: 16px; padding: 11px 20px } .page .line:hover { background: color-mix(in srgb, var(--ink) 22%, transparent); color: var(--ink) }
+.page .settings input[inputmode] { border: 0; border-radius: 99px; padding: 11px 18px }
+.page .model { border-top-width: 1px } #models { border-bottom-width: 1px }
 /* All pictures: the title is the search box, and rows of pictures run from edge to edge. */
 [data-page="all"] .top { position: absolute; right: 0; top: 0; z-index: 4; min-height: 0; padding: 0 var(--edge) 0 0; height: 116px } [data-page="all"] .top b { display: none }
 .page[data-name="all"] { padding: 0 }

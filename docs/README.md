@@ -63,7 +63,7 @@ The model starts loading when the app opens, about 10 seconds on that Mac, and t
 |---|---|
 | `runtime/windows`, `runtime/linux`, `runtime/mac` | Programs downloaded for each system. Safe to delete; setup downloads them again. |
 | `models` | Models, shared by all systems |
-| `outputs` | Your pictures and their settings. Deleted pictures move to `outputs/deleted`. |
+| `outputs` | Your pictures and their settings. Deleted pictures move to `outputs/deleted`. **Settings > Change folder** saves new pictures somewhere else; earlier ones stay where they are and still show in the app. If that folder is not connected, new pictures go to `outputs`. |
 | `data` | App settings and speed measurements per computer |
 
 ## If something goes wrong

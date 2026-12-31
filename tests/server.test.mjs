@@ -10,7 +10,7 @@ import { after, before, test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const source = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'app', 'server')
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'image studio test '))
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'image studio test ')))
 fs.cpSync(source, path.join(root, 'app', 'server'), { recursive: true })
 fs.mkdirSync(path.join(root, 'app', 'ui'), { recursive: true })
 fs.writeFileSync(path.join(root, 'app', 'ui', 'index.html'), 'hello')
@@ -88,6 +88,38 @@ test('pictures can be saved, deleted and restored, and nothing else can be reach
   assert.equal(gallery.listImages().find(item => item.file === first.file).prompt, 'a kite')
   assert.equal(gallery.imagePath('../data/settings.json'), null)
   assert.throws(() => gallery.deleteImage('../../windows.bat'))
+})
+
+test('a chosen pictures folder is used, and earlier pictures stay in reach', async () => {
+  const gallery = await load('gallery.mjs')
+  const outputs = path.join(root, 'outputs'), chosen = path.join(root, 'my pictures'), away = path.join(root, 'unplugged')
+  const count = gallery.listImages().length
+  const old = gallery.saveImage(Buffer.from('old'), { seed: 8, prompt: 'old' })
+  fs.mkdirSync(chosen)
+  gallery.checkFolder(chosen)
+  assert.deepEqual(fs.readdirSync(chosen), [])
+  gallery.useFolders(chosen)
+  const fresh = gallery.saveImage(Buffer.from('new'), { seed: 8, prompt: 'new' })
+  assert.notEqual(fresh.file, old.file)
+  assert.ok(fs.existsSync(path.join(chosen, fresh.file)))
+  assert.equal(gallery.listImages().length, count + 2)
+  for (const [image, dir] of [[old, outputs], [fresh, chosen]]) {
+    assert.equal(gallery.imagePath(image.file), path.join(dir, image.file))
+    gallery.deleteImage(image.file)
+    assert.ok(fs.existsSync(path.join(dir, 'deleted', image.file)))
+    gallery.restoreImage(image.file)
+    assert.ok(fs.existsSync(path.join(dir, image.file)))
+  }
+  // Back to outputs: the pictures in the other folder are still shown.
+  gallery.useFolders(null, [chosen])
+  assert.equal(gallery.listImages().length, count + 2)
+  // A folder on a drive that is gone is not created again, and nothing is lost.
+  gallery.useFolders(away)
+  const safe = gallery.saveImage(Buffer.from('safe'), { seed: 9 })
+  assert.ok(fs.existsSync(path.join(outputs, safe.file)))
+  assert.ok(!fs.existsSync(away))
+  assert.throws(() => gallery.checkFolder(away))
+  gallery.useFolders(null)
 })
 
 test('the server answers only its own page', async () => {

@@ -1,10 +1,11 @@
 // The app's state: the queue, the current picture, and what the page is told about them.
 import crypto from 'node:crypto'
 import path from 'node:path'
-import { DATA, readJson, writeJson } from './paths.mjs'
+import { DATA, OS, OUTPUTS, ROOT, readJson, writeJson } from './paths.mjs'
 import * as machine from './machine.mjs'
 import * as engine from './engine.mjs'
 import * as gallery from './gallery.mjs'
+import { chooseFolder } from './picker.mjs'
 import { allModels, findModel, publicModel } from './models.mjs'
 import { cancelDownload, downloadState, startDownload } from './downloads.mjs'
 
@@ -17,6 +18,16 @@ let notice = null
 let models = []
 // Set when the person unloads the model: it then stays out of memory until they load one or ask for a picture.
 let resting = false
+
+// The pictures folder is remembered for each system, because paths differ between them.
+// A folder inside this app's own folder is stored without the start of its path, so it still works when the drive letter changes.
+const inApp = dir => { const part = path.relative(ROOT, dir); return part && !part.startsWith('..') && !path.isAbsolute(part) ? part : null }
+const pictures = () => settings.pictures?.[OS] || {}
+const applyFolders = () => {
+  const { folder, earlier = [] } = pictures()
+  gallery.useFolders(folder ? path.resolve(ROOT, folder) : null, earlier.map(dir => path.resolve(ROOT, dir)))
+}
+applyFolders()
 
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }) }
 
@@ -36,8 +47,13 @@ const current = () => {
   return { ...describe(next), stage: active ? 'loading' : 'preparing', part: active?.part ?? null }
 }
 
+const describeFolder = () => {
+  const { folder } = pictures(), chosen = folder ? path.resolve(ROOT, folder) : null
+  return { chosen, missing: !!chosen && gallery.saveFolder() !== chosen }
+}
+
 export const snapshot = () => ({
-  settings, models, notice, now: Date.now(),
+  settings, models, notice, pictures: describeFolder(), now: Date.now(),
   computer: { name: machine.gpuName, engine: engine.activeEngine || machine.preferredEngine || null },
   loaded: engine.loadedModel(), job: current(), queue: queue.map(describe),
   loading: active?.kind === 'load' ? { modelId: active.model.id, part: active.part ?? 0 } : null, download: downloadState(),
@@ -61,6 +77,23 @@ export function updateSettings(patch) {
   preload()
   changed()
 }
+
+// Without a folder, new pictures go back to `outputs`.
+function setPicturesFolder(dir) {
+  const old = pictures(), folder = !dir || path.resolve(dir) === OUTPUTS ? null : inApp(dir) || path.resolve(dir)
+  if (folder && path.basename(folder) === 'deleted') fail('That folder is for deleted pictures. Choose another one.')
+  if (folder) gallery.checkFolder(path.resolve(ROOT, folder))
+  const earlier = [...new Set([...(old.earlier || []), old.folder])].filter(item => item && item !== folder)
+  settings.pictures = { ...settings.pictures, [OS]: { folder, earlier } }
+  writeJson(settingsFile, settings)
+  applyFolders()
+  changed()
+}
+export async function choosePicturesFolder() {
+  const dir = await chooseFolder(gallery.saveFolder())
+  if (dir) setPicturesFolder(dir)
+}
+export const resetPicturesFolder = () => setPicturesFolder(null)
 
 export const clearNotice = () => { notice = null; changed() }
 

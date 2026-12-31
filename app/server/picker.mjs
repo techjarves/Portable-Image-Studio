@@ -1,0 +1,50 @@
+// Opens the computer's own window for choosing a folder. Gives back its path, or null if the person closed the window.
+import { spawn } from 'node:child_process'
+import { OS } from './paths.mjs'
+
+const TITLE = 'Choose where new pictures are saved'
+const MAC = `on run argv
+  tell me to activate
+  try
+    return POSIX path of (choose folder with prompt (item 1 of argv) default location (POSIX file (item 2 of argv)))
+  on error number -128
+    return ""
+  end try
+end run`
+const WINDOWS = `[Console]::OutputEncoding = [Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Windows.Forms
+$owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false }
+$window = New-Object System.Windows.Forms.FolderBrowserDialog -Property @{ Description = $env:PIS_TITLE; SelectedPath = $env:PIS_START; ShowNewFolderButton = $true }
+if ($window.ShowDialog($owner) -eq 'OK') { [Console]::Write($window.SelectedPath) }`
+
+const ways = start => ({
+  mac: [['osascript', ['-e', MAC, TITLE, start]]],
+  windows: [['powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(WINDOWS, 'utf16le').toString('base64')]]],
+  linux: [['zenity', ['--file-selection', '--directory', `--title=${TITLE}`, `--filename=${start}/`]], ['kdialog', ['--title', TITLE, '--getexistingdirectory', start]]],
+}[OS])
+
+const ask = ([command, args], start) => new Promise((resolve, reject) => {
+  const child = spawn(command, args, { env: { ...process.env, PIS_TITLE: TITLE, PIS_START: start }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
+  const out = [], err = []
+  child.stdout.on('data', data => out.push(data))
+  child.stderr.on('data', data => err.push(data))
+  child.once('error', reject)
+  child.once('close', code => {
+    const text = Buffer.concat(out).toString('utf8').replace(/\r?\n$/, '')
+    // On Linux, closing the window ends with code 1 and no path.
+    if (code && !(OS === 'linux' && code === 1)) reject(new Error(Buffer.concat(err).toString('utf8') || `${command} ended with ${code}`))
+    else resolve(text || null)
+  })
+})
+
+let open = false
+export async function chooseFolder(start) {
+  if (open) throw Object.assign(new Error('The folder window is already open. Look behind the browser.'), { status: 409 })
+  open = true
+  try {
+    for (const way of ways(start)) {
+      try { return await ask(way, start) } catch (error) { if (error.code !== 'ENOENT') throw error }
+    }
+    throw Object.assign(new Error('This computer has no window for choosing a folder. Install zenity, then try again.'), { status: 501 })
+  } finally { open = false }
+}

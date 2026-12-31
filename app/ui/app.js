@@ -268,9 +268,17 @@ function drawControls() {
   $('all').classList.toggle('noedit', !current.canEdit)
   $('add-photo').hidden = !current.canEdit || photos.length >= current.maxPhotos
   $('computer').textContent = [state.computer.name, { cuda: 'NVIDIA CUDA', vulkan: 'Vulkan', metal: 'Apple Metal', cpu: 'processor only' }[state.computer.engine]].filter(Boolean).join(', ')
+  drawFolder()
   $('tune').disabled = !!state.job
   $('tune').textContent = state.job?.kind === 'tune' ? `Testing, ${percent(state.job.part)}` : 'Find the fastest settings'
   drawGo(); drawNew()
+}
+
+function drawFolder() {
+  const { chosen, missing } = state.pictures, code = textContent => make('code', { textContent })
+  $('folder').replaceChildren(...(missing ? [code(chosen), ' is not connected, so new pictures go to the ', code('outputs'), ' folder for now.']
+    : chosen ? ['New pictures are saved in ', code(chosen)] : ['Saved in the ', code('outputs'), ' folder.']))
+  $('reset-folder').hidden = !chosen
 }
 
 function drawGo() {
@@ -629,7 +637,27 @@ $('add-photo').onclick = () => $('photo-file').click()
 $('photo-file').onchange = guard(async event => { const files = [...event.target.files]; event.target.value = ''; await addPhotos(files) })
 $('refresh').onclick = guard(() => post('models/refresh'))
 $('tune').onclick = guard(async () => { await post('tune', { modelId: model().id }) })
-$('open-folder').onclick = guard(() => post('open-pictures'))
+// Settings has no place for a notice, so these problems are shown as a message.
+const say = action => async () => { try { await action() } catch (error) { showToast(7000, error.message) } }
+$('open-folder').onclick = say(() => post('open-pictures'))
+async function useFolder(route) {
+  const before = state.pictures.chosen
+  await post(`pictures/${route}`)
+  const known = new Map(images.map(image => [image.file, image]))
+  images = (await (await fetch('/api/images')).json()).map(image => known.get(image.file) || image)
+  if (!images.includes(shown)) shown = images[0] || null
+  if (!images.includes(centreCard)) centreCard = null
+  drawNew(); drawRail()
+  const { pictures } = await (await fetch('/api/state')).json()
+  if (pictures.chosen !== before) showToast(7000, pictures.chosen ? 'New pictures will be saved there. Your earlier pictures stay where they are.' : 'New pictures will be saved in the outputs folder.')
+  for (const image of images.slice(0, 200)) if (!image.thumb) await makeThumb(image).catch(() => {})
+}
+$('change-folder').onclick = say(async () => {
+  const button = $('change-folder')
+  button.disabled = true; button.textContent = 'Choose in the window'
+  try { await useFolder('choose') } finally { button.disabled = false; button.textContent = 'Change folder' }
+})
+$('reset-folder').onclick = say(() => useFolder('reset'))
 for (const id of ['steps', 'seed']) { $(id).value = form[id]; $(id).oninput = () => { $(id).value = $(id).value.replace(/\D/g, ''); form[id] = $(id).value; saveDraft() } }
 $('again').onclick = $('pull').onclick = () => { if (shown?.prompt) { prompt.value = shown.prompt; saveDraft() } setView('write'); fit(); prompt.setSelectionRange(prompt.value.length, prompt.value.length) }
 async function editImage(image) { photos = []; prompt.value = ''; saveDraft(); await addPhotos([await (await fetch(`/images/${image.file}`)).blob()]) }

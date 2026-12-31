@@ -3,7 +3,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
-import { OS, OUTPUTS, ROOT, UI } from './paths.mjs'
+import { OS, ROOT, UI } from './paths.mjs'
 import * as engine from './engine.mjs'
 import * as gallery from './gallery.mjs'
 import * as machine from './machine.mjs'
@@ -75,7 +75,9 @@ const routes = {
   'POST /api/images/delete': async req => gallery.deleteImage(String((await readBody(req)).file)),
   'POST /api/images/restore': async req => gallery.restoreImage(String((await readBody(req)).file)),
   'POST /api/images/thumb': async req => { const { file, data } = await readBody(req, 1e6); gallery.saveThumb(String(file), data) },
-  'POST /api/open-pictures': () => openPath(OUTPUTS),
+  'POST /api/open-pictures': () => openPath(gallery.saveFolder()),
+  'POST /api/pictures/choose': () => studio.choosePicturesFolder(),
+  'POST /api/pictures/reset': () => studio.resetPicturesFolder(),
   'POST /api/models/refresh': () => { studio.refreshModels(); studio.clearNotice() },
 }
 
