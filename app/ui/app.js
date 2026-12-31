@@ -451,7 +451,19 @@ function drawPower() {
   button.disabled = part !== null || !!job || offline
   $('memory').textContent = part !== null ? 'Loading into memory' : !ready ? 'Not loaded, so it takes no memory' : !memory ? 'Loaded' : `Loaded. Takes ${size(memory.used)} GB${memory.total ? ` of ${Math.round(memory.total / 1024 ** 3)} GB` : ' of'} ${memory.card ? 'graphics memory' : 'memory'}`
 }
-const askUnload = () => { $('sure-title').textContent = `Unload ${model().name}?`; $('sure').returnValue = ''; $('sure').showModal() }
+let agreed = null
+function ask(title, text, no, yes, run) {
+  $('sure-title').textContent = title; $('sure-text').textContent = text; $('sure-no').textContent = no; $('sure-yes').textContent = yes
+  agreed = run; $('sure').returnValue = ''; $('sure').showModal()
+}
+const loadedModel = () => state.models.find(item => item.id === state.loaded)
+const askUnload = () => ask(`Unload ${(loadedModel() || model()).name}?`, 'This frees the memory it uses. Your next picture will load it again first.', 'Keep it', 'Unload', () => post('unload'))
+// The app keeps one model in memory, so choosing another one unloads the first.
+function useModel(item) {
+  const old = loadedModel(), change = async () => { await post('settings', { modelId: item.id }); setPage('words') }
+  if (!old || old.id === item.id) return change()
+  ask(`Switch to ${item.name}?`, state.job ? `The picture being made is finished first. Your next one unloads ${old.name} and loads ${item.name}.` : `This unloads ${old.name} and loads ${item.name}. It takes a few seconds.`, 'Not now', 'Switch', change)
+}
 const licence = item => item.custom ? 'Check the license that came with this file.' : make('span', {}, make('b', { textContent: item.commercial ? 'Commercial use allowed. ' : 'Non-commercial use only. ' }), make('a', { href: item.licenseUrl, target: '_blank', rel: 'noreferrer', textContent: item.license }))
 const LOGOS = { 'qwen-image-2.1': 'qwen', 'flux2-klein-4b': 'flux', 'z-image-turbo': 'alibaba' }
 const logoFile = item => `logos/${LOGOS[item.id] || 'own'}.svg`
@@ -480,7 +492,7 @@ function drawModels() {
         button('', () => state.loaded === item.id ? askUnload() : post('settings', { modelId: item.id }))
         action.lastChild.id = 'power'
       }
-      else button('Use this', async () => { await post('settings', { modelId: item.id }); setPage('words') })
+      else button('Use this', () => useModel(item))
       return make('article', { className: 'model panel' }, make('div', { className: 'face' }, logo(item), make('span', { className: 'weight', textContent: item.size ? `Size ${gigabytes(item.size)}` : '' })), make('h3', { textContent: item.name }), make('p', { textContent: item.summary }), make('p', { className: 'rule' }, licence(item)), action)
     }))
     if (focus) [...document.querySelectorAll('[data-focus]')].find(node => node.dataset.focus === focus)?.focus()
@@ -705,7 +717,7 @@ $('to-new').onclick = () => { rollHome(); if (matchMedia('(pointer: fine)').matc
 $('model').onclick = () => setPage('models')
 $('load').onclick = guard(() => post('settings', { modelId: model().id }))
 $('unload').onclick = askUnload
-$('sure').onclose = guard(async () => { if ($('sure').returnValue === 'yes') await post('unload') })
+$('sure').onclose = guard(async () => { if ($('sure').returnValue === 'yes') await agreed() })
 $('sure').onclick = event => { if (event.target === $('sure')) $('sure').close('') }
 $('more').onclick = () => setPage('settings')
 for (const button of document.querySelectorAll('.layouts button')) button.onclick = () => setLayout(button.dataset.layout)
