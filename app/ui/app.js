@@ -53,17 +53,91 @@ function tint() {
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
-// The new picture spreads out from the circle it came from, over the old one.
-function spread(ghost, from) {
-  const box = from.getBoundingClientRect(), { a: scale, e: left, f: top } = new DOMMatrix(getComputedStyle(picture).transform)
-  const x = (box.left + box.width / 2 - left) / scale, y = (box.top + box.height / 2 - top) / scale
-  const reach = Math.max(...[0, picture.naturalWidth].flatMap(cx => [0, picture.naturalHeight].map(cy => Math.hypot(cx - x, cy - y))))
-  picture.animate([{ clipPath: `circle(${box.width / 2 / scale}px at ${x}px ${y}px)` }, { clipPath: `circle(${reach}px at ${x}px ${y}px)` }], { duration: 750, easing: 'cubic-bezier(.45, 0, .15, 1)' })
-  ghost.animate([{ opacity: 1 }, { opacity: 1, offset: .45 }, { opacity: 0 }], { duration: 750, fill: 'forwards' }).onfinish = () => ghost.remove()
+// ── Flights ──
+// A picture travels between its circle and the big view, like Flutter's Hero: its place,
+// size and corners change together, always filled by the picture. A flight is described by
+// the middle (x, y), the size (w, h) and how round it is (1 is a circle).
+
+const FLIGHT = 620
+let onStage = null, out = null, fresh = null
+const home = new Map()
+
+// cubic-bezier(.4, 0, .2, 1)
+function ease(t) {
+  let low = 0, high = 1, k = t
+  for (let i = 0; i < 14; i++) { k = (low + high) / 2; if (1.2 * k * (1 - k) ** 2 + .6 * k * k * (1 - k) + k ** 3 < t) low = k; else high = k }
+  return 3 * k * k * (1 - k) + k ** 3
+}
+function place(node, { x, y, w, h, round }) {
+  const { naturalWidth, naturalHeight } = node
+  const scale = Math.max(w / naturalWidth, h / naturalHeight)
+  node.style.transform = `translate(${x - naturalWidth * scale / 2}px, ${y - naturalHeight * scale / 2}px) scale(${scale})`
+  node.style.clipPath = `inset(${(naturalHeight - h / scale) / 2}px ${(naturalWidth - w / scale) / 2}px round ${Math.min(w, h) / 2 * round / scale}px)`
+}
+function fly(node, from, target, done) {
+  const start = performance.now(), flight = { node, state: from, live: true }
+  node.className = 'flyer'
+  if (node.parentNode !== $('air')) $('air').append(node)
+  const frame = now => {
+    if (!flight.live) return
+    const time = Math.min(1, Math.max(0, now - start) / FLIGHT), to = target()
+    // Sideways runs a little ahead of up and down, so the path is a curve.
+    const part = ease(time), late = ease(time ** 1.25)
+    const mix = (key, amount) => from[key] + (to[key] - from[key]) * amount
+    flight.state = { x: mix('x', part), y: mix('y', late), w: mix('w', part), h: mix('h', part), round: mix('round', part) }
+    place(node, flight.state)
+    if (time < 1) requestAnimationFrame(frame); else { flight.live = false; done() }
+  }
+  frame(start)
+  return flight
+}
+function inCircle(dot) {
+  const box = dot.getBoundingClientRect(), row = $('row').getBoundingClientRect(), all = $('every').getBoundingClientRect()
+  const size = Math.max(1, Math.min(box.width, box.height) - 8)
+  // A circle that is scrolled out of sight is reached at the nearest end of the row.
+  return { x: Math.min(row.right - 24, Math.max(all.width ? all.left + all.width / 2 : row.left + 24, box.left + box.width / 2)), y: box.top + box.height / 2, w: size, h: size, round: 1 }
+}
+const inBox = node => { const box = node.getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2, w: box.width, h: box.height, round: 0 } }
+const away = (image, gone) => dots.get(image)?.classList.toggle('away', gone)
+
+function land() {
+  if (out) { out.live = false; out.node.remove(); away(out.image, false); out = null }
+  picture.style.visibility = picture.style.transition = ''
+}
+function sendHome(image, node, from) {
+  away(image, true)
+  home.set(image, fly(node, from, () => inCircle(dots.get(image)), () => { node.remove(); home.delete(image); away(image, false) }))
+}
+// Clears the big view just before the next picture takes its place.
+function clearStage() {
+  if (out) {
+    const { image, node, state } = out
+    out.live = false
+    out = null
+    if (dots.get(image)?.isConnected) sendHome(image, node, state); else node.remove()
+  } else {
+    const old = picture.cloneNode()
+    old.removeAttribute('id'); old.alt = ''; old.decoding = 'sync'
+    if (body.dataset.view === 'picture' && dots.get(onStage)?.isConnected) sendHome(onStage, old, inBox(picture))
+    else {
+      old.className = 'ghost'
+      picture.before(old)
+      old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FLIGHT * .8, fill: 'forwards' }).onfinish = () => old.remove()
+    }
+  }
+  picture.style.visibility = 'hidden'
+  picture.style.transition = 'none'
+}
+function takeOff(image, node, from) {
+  const back = home.get(image)
+  if (back) { back.live = false; back.node.remove(); home.delete(image); from = back.state }
+  away(image, true)
+  out = fly(node, from, () => inBox(picture), land)
+  out.image = image
 }
 
 let pictureTurn = 0
-async function showPicture(url, soften = false, from = null) {
+async function showPicture(url, soften = false, before = land) {
   const turn = ++pictureTurn
   const next = new Image()
   next.src = url
@@ -81,28 +155,22 @@ async function showPicture(url, soften = false, from = null) {
     }
     url = source.toDataURL('image/jpeg', .85)
   }
-  document.querySelectorAll('.ghost').forEach(node => node.remove())
-  let ghost = null
-  if (from && !calm.matches) {
-    ghost = picture.cloneNode()
-    ghost.removeAttribute('id'); ghost.className = 'ghost'; ghost.alt = ''
-    picture.before(ghost)
-    await ghost.decode().catch(() => {})
-    if (turn !== pictureTurn) return ghost.remove()
-  }
+  before()
+  onStage = null
   picture.src = url
   await picture.decode().catch(() => {})
-  if (turn !== pictureTurn) return ghost?.remove()
+  if (turn !== pictureTurn) return
   root.style.setProperty('--shown', `url("${new URL(url, location.href)}")`)
   sample = pixels(picture)
   body.classList.add('still')
   layout(); tint()
   void picture.offsetWidth
-  if (ghost) spread(ghost, from)
   body.classList.remove('still')
+  return next
 }
 
 function setView(view) {
+  if (view === 'write') land()
   $('sheet').style.setProperty('--tall', `${$('sheet').offsetHeight}px`)
   body.dataset.view = view
   $('sheet').inert = view === 'picture'
@@ -355,17 +423,25 @@ function centre(smooth = centred !== null) {
   row.scrollTo({ left: middle - row.clientWidth / 2, behavior: smooth && !calm.matches ? 'smooth' : 'instant' })
 }
 function drawAll() {
-  $('all').replaceChildren(...(images.length ? images.map(image => { const ratio = (image.width || 1) / (image.height || 1); const node = make('button', { type: 'button', ariaLabel: `Show: ${image.prompt}`, title: image.prompt, onclick: () => openImage(image) }, make('img', { src: small(image), loading: 'lazy', alt: '' })); node.style.flex = `${ratio} 1 ${ratio * 190}px`; node.style.aspectRatio = ratio; return node }) : [make('p', { textContent: 'Pictures you make appear here.' })]))
+  $('all').replaceChildren(...(images.length ? images.map(image => { const ratio = (image.width || 1) / (image.height || 1); const node = make('button', { type: 'button', ariaLabel: `Show: ${image.prompt}`, title: image.prompt, onclick: () => openImage(image, true, node) }, make('img', { src: small(image), loading: 'lazy', alt: '' })); node.style.flex = `${ratio} 1 ${ratio * 190}px`; node.style.aspectRatio = ratio; return node }) : [make('p', { textContent: 'Pictures you make appear here.' })]))
 }
-async function openImage(image, lift = true) {
+// `source` is what the picture flies out of. Without one it just appears.
+async function openImage(image, lift = true, source = dots.get(image)) {
+  if (lift && image === onStage && body.dataset.view === 'picture') return
+  if (!lift || calm.matches || image === onStage) source = null
   shown = image
   $('caption').textContent = image.prompt || image.file
   $('save').href = `/images/${image.file}`
   $('save').download = image.file
   picture.alt = image.prompt || ''
   drawRail()
-  await showPicture(`/images/${image.file}`, false, lift ? dots.get(image) : null)
+  source ||= lift && !calm.matches && image !== onStage && fresh !== image ? dots.get(image) : null
+  const node = await showPicture(`/images/${image.file}`, false, source ? clearStage : land)
+  if (!node) return
+  onStage = image
+  const from = source && (source === dots.get(image) ? inCircle(source) : inBox(source))
   if (lift && shown === image) { body.dataset.page = 'words'; setView('picture'); $('strip').focus({ preventScroll: true }) }
+  if (from) takeOff(image, node, from)
 }
 
 function readPhoto(blob) {
@@ -498,6 +574,8 @@ function connect() {
     const image = JSON.parse(event.data)
     activePreview = null
     images.unshift(image)
+    // It is already in the big view as a preview, so it has nowhere to fly from.
+    fresh = image
     openImage(image, prompt.value === sentPrompt && body.dataset.page === 'words')
     makeThumb(image).catch(() => {})
   })

@@ -36,7 +36,10 @@ code { font: inherit; font-weight: 700 }
 * { scrollbar-width: thin; scrollbar-color: var(--line) transparent }
 
 .stage { position: fixed; inset: 0; overflow: hidden }
-#picture, .ghost { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; transition: transform .95s var(--ease) }
+#picture, .ghost, .flyer { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none }
+#picture { transition: transform .95s var(--ease) }
+/* Pictures on their way between a circle and the big view. */
+.air { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 6 } .flyer { will-change: transform, clip-path }
 .still #picture, .still .sheet, .still .strip { transition: none }
 
 .sheet { position: fixed; inset: 0 0 auto; background: var(--sheet); overflow: hidden; --lift: 0px; transform: translateY(var(--lift)); transition: --lift .95s var(--ease), background-color .6s, visibility 0s; display: flex; flex-direction: column; max-height: 100dvh }
@@ -111,7 +114,7 @@ progress::-webkit-progress-bar { background: color-mix(in oklab, var(--line) 50%
 .rail { --dot: 68px; --big: 108px; --all: 80px; position: fixed; right: calc(var(--edge) - 24px); bottom: 14px; max-width: 50vw; display: flex; align-items: center }
 .rail[hidden] { display: none }
 .rail button { flex: none; width: var(--dot); height: var(--dot); padding: 0; border-radius: 50%; border: 4px solid #fff; background: var(--sheet); overflow: hidden; box-shadow: 0 3px 12px #0006; transition: width .7s var(--spring), height .7s var(--spring), border-color .3s, transform .5s var(--spring) }
-.rail img { display: block; width: 100%; height: 100%; object-fit: cover }
+.rail img { display: block; width: 100%; height: 100%; object-fit: cover } .rail .away img { visibility: hidden }
 .rail button:hover { transform: translateY(-6px) scale(1.12) } .row button:hover + button, .row button:has(+ button:hover) { transform: translateY(-3px) scale(1.04) }
 .rail button:active { transform: scale(.92); transition-duration: .7s, .7s, .3s, .12s }
 .row { position: relative; flex: 0 1 auto; min-width: 0; display: flex; gap: 10px; align-items: center; height: calc(var(--big) + 20px); padding: 0 24px; overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; mask-image: linear-gradient(90deg, #0000, #000 24px calc(100% - 24px), #0000) }
