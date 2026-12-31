@@ -52,6 +52,8 @@ export function publicModel(model) {
     modes: model.modes.map(({ id, name, steps }) => ({ id, name, steps })),
     size: model.custom ? Math.max(0, sizeOf(model.checkpoint)) : files.reduce((sum, file) => sum + file.size, 0),
     toDownload: model.custom ? 0 : missingFiles(model).reduce((sum, file) => sum + file.size, 0),
+    // What a paused download already has, out of toDownload.
+    have: model.custom ? 0 : missingFiles(model).reduce((sum, file) => sum + Math.max(0, sizeOf(`${file.path}.part`)), 0),
     installed: isInstalled(model),
   }
 }

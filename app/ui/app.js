@@ -21,6 +21,8 @@ const guard = action => async event => { try { await action(event) } catch (erro
 const saveDraft = () => localStorage.setItem('draft', JSON.stringify({ form }))
 const make = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node }
 const gigabytes = bytes => `${(bytes / 1e9).toFixed(1)} GB`
+const amount = bytes => bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : gigabytes(bytes)
+const getLabel = (item, fresh) => item.have ? 'Continue download' : fresh
 const spoken = seconds => seconds < 90 ? `${Math.max(1, Math.round(seconds))} s` : `${Math.round(seconds / 60)} min`
 const model = () => state?.models.find(item => item.id === state.settings.modelId) || state?.models[0]
 
@@ -359,7 +361,7 @@ function drawGo() {
   body.toggleAttribute('data-busy', !!job)
   const button = $('go')
   if (job) button.textContent = job.cancelling ? 'Stopping' : 'Stop'
-  else button.textContent = model().installed ? (photos.length ? 'Change it' : 'Make it') : download ? 'See download' : 'Download model'
+  else button.textContent = model().installed ? (photos.length ? 'Change it' : 'Make it') : download ? 'See download' : getLabel(model(), 'Download model')
   button.disabled = !!job?.cancelling
   tick()
 }
@@ -394,7 +396,7 @@ function tick() {
     part = loading.part
     stage = 'Loading the model'
     detail = `, ${percent(part)}`
-  } else if (!model().installed) stage = `${gigabytes(model().toDownload)} once${model().commercial ? '' : ', non-commercial use'}`
+  } else if (!model().installed) stage = model().have ? `Paused at ${percent(model().have / model().toDownload)}` : `${gigabytes(model().toDownload)} once${model().commercial ? '' : ', non-commercial use'}`
   if (offline) { stage = 'The app has stopped. Start it again with the launcher.'; detail = '' }
   const picturing = job && job.kind !== 'tune' && !offline
   if (picturing) {
@@ -421,16 +423,16 @@ function drawLoaded() {
   const item = !coming && !model().installed ? model() : state.models.find(item => item.id === (coming || loaded)) || model(), ready = !coming && loaded === item.id
   const getting = !coming && !item.installed && download?.modelId === item.id ? download : null, missing = !coming && !item.installed && !getting
   const part = getting ? getting.done / getting.total : coming ? (loading ? loading.part : job.part) || 0 : ready ? 1 : 0
-  const how = getting ? 'downloading' : coming ? 'loading' : ready ? 'loaded' : item.installed ? 'not loaded' : 'not downloaded', key = [item.name, how, part, !!job, offline].join()
+  const how = getting ? 'downloading' : coming ? 'loading' : ready ? 'loaded' : item.installed ? 'not loaded' : 'not downloaded', key = [item.name, how, item.have, part, !!job, offline].join()
   if ($('loaded').dataset.key === key) return
   Object.assign($('loaded').dataset, { key, how })
   $('loaded').hidden = offline
   $('loaded').style.setProperty('--part', part)
-  $('loaded-name').textContent = missing ? 'Download model' : item.name
+  $('loaded-name').textContent = missing ? getLabel(item, 'Download model') : item.name
   $('loaded-logo').src = missing ? 'logos/get.svg' : logoFile(item)
   $('loaded-part').replaceChildren(...(coming || getting ? [make('span', { textContent: getting ? 'Downloading ' : 'Loading ' }), percent(part)] : []))
   $('model').title = missing ? 'Download a model' : 'Choose a model'
-  $('model').ariaLabel = missing ? `Download model. ${item.name} is not on this computer` : `Model: ${item.name}, ${how}. Choose a model`
+  $('model').ariaLabel = missing ? `${getLabel(item, 'Download model')}. ${item.name} is not on this computer` : `Model: ${item.name}, ${how}. Choose a model`
   $('unload').hidden = !ready || !!job
   $('load').hidden = !!coming || ready || !item.installed || !!job
   $('unload').title = $('unload').ariaLabel = `Unload ${item.name}`
@@ -467,7 +469,11 @@ function drawModels() {
       if (download?.modelId === item.id) {
         button('Pause download', () => post('download/cancel'))
         action.append(make('progress', { id: 'bar', max: 1 }), make('div', { className: 'pace' }, make('b', { id: 'done' }), make('span', { id: 'speed' })), make('small', { id: 'amount' }))
-      } else if (!item.installed) button(`Download ${gigabytes(item.toDownload)}`, async () => { await post('settings', { modelId: item.id }); await post('download', { modelId: item.id }) }, using ? 'go' : 'line')
+      } else if (!item.installed) {
+        // A paused download says how far it got and goes on from there.
+        if (item.have) action.append(make('small', { className: 'got', textContent: `Paused at ${percent(item.have / item.toDownload)}, ${amount(item.have)} of ${gigabytes(item.toDownload)}` }))
+        button(getLabel(item, 'Download now'), async () => { await post('settings', { modelId: item.id }); await post('download', { modelId: item.id }) }, using ? 'go' : 'line')
+      }
       else if (using) {
         action.append(make('small', { id: 'memory' }))
         button('', () => state.loaded === item.id ? askUnload() : post('settings', { modelId: item.id }))
@@ -482,10 +488,10 @@ function drawModels() {
   if (download && $('bar')) {
     $('bar').value = download.done / download.total
     // The speed needs a few moments to settle, so it stays out until something arrives.
-    const checking = download.phase === 'checking', moving = !checking && download.rate > 1e4, megabytes = download.done / 1e6
+    const checking = download.phase === 'checking', moving = !checking && download.rate > 1e4
     $('done').textContent = percent(download.done / download.total)
     $('speed').textContent = moving ? `${(download.rate / 1e6).toFixed(download.rate < 1e7 ? 1 : 0)} MB/s` : ''
-    $('amount').textContent = checking ? 'Checking what is already here' : `${megabytes < 1000 ? `${Math.round(megabytes)} MB` : gigabytes(download.done)} of ${gigabytes(download.total)}${download.rate > 1e5 ? `, about ${spoken((download.total - download.done) / download.rate)} left` : ''}`
+    $('amount').textContent = checking ? 'Checking what is already here' : `${amount(download.done)} of ${gigabytes(download.total)}${download.rate > 1e5 ? `, about ${spoken((download.total - download.done) / download.rate)} left` : ''}`
   }
 }
 
