@@ -71,15 +71,47 @@ function setView(view) {
   $('strip').inert = view !== 'picture'
   layout()
   if (view === 'write') { fit(); if (body.dataset.page === 'words') focusPrompt() }
+  track()
 }
 function setPage(page) {
+  const returning = trail.includes(page)
   body.dataset.page = page
   picked.clear()
   $('where').textContent = page === 'all' ? 'All pictures' : 'Portable Image Studio'
   if (body.dataset.view !== 'write') setView('write')
   if (page === 'words') { fit(); focusPrompt() } else $('back').focus()
-  if (page === 'all') { $('find').value = ''; drawAll(); $('find').closest('.page').scrollTop = 0; if (matchMedia('(hover: hover)').matches) $('find').focus({ preventScroll: true }) }
+  if (page === 'all') {
+    // Coming back shows the same pictures at the same place.
+    if (!returning) { $('find').value = ''; allTop = 0 }
+    const top = allTop
+    drawAll()
+    $('find').closest('.page').scrollTop = top
+    if (matchMedia('(hover: hover)').matches) $('find').focus({ preventScroll: true })
+  }
+  track()
 }
+
+// The screens passed on the way here, kept in the browser's history so its own back button works too.
+// Going to a screen that is already on the way goes back to it, so back never runs in circles.
+let trail = ['words'], moving = false, allTop = 0
+const screenNow = () => body.dataset.page !== 'words' ? body.dataset.page : body.dataset.view === 'picture' ? 'picture' : 'words'
+function track() {
+  const screen = screenNow(), place = trail.indexOf(screen), steps = trail.length - 1 - place
+  if (moving || !steps) return
+  if (place >= 0) { moving = true; trail = trail.slice(0, place + 1); history.go(-steps) } else { trail = [...trail, screen]; history.pushState({ trail }, '') }
+}
+function goBack() { if (trail.length > 1) history.back(); else setPage('words') }
+addEventListener('popstate', event => {
+  const ours = moving
+  moving = false
+  if (ours) { trail = event.state?.trail || ['words']; return track() }
+  const next = event.state?.trail || ['words'], screen = next.at(-1)
+  // Set before the screen changes, so a page on the way back is known to be one already visited.
+  trail = next
+  if (screen === screenNow()) return
+  if (screen === 'picture' && shown) { body.dataset.page = 'words'; setView('picture'); $('strip').focus({ preventScroll: true }) } else setPage(screen === 'picture' ? 'words' : screen)
+})
+history.replaceState({ trail }, '')
 function fit() {
   prompt.placeholder = photos.length ? 'Say what to change' : 'Describe your picture'
   prompt.style.height = '0'
@@ -620,7 +652,7 @@ $('sure').onclick = event => { if (event.target === $('sure')) $('sure').close('
 $('more').onclick = () => setPage('settings')
 for (const button of document.querySelectorAll('.layouts button')) button.onclick = () => setLayout(button.dataset.layout)
 setLayout(localStorage.getItem('layout') === 'list' ? 'list' : 'cards')
-$('back').onclick = () => setPage('words')
+$('back').onclick = $('leave').onclick = goBack
 $('every').onclick = () => setPage('all')
 $('row').addEventListener('scroll', swallow, { passive: true })
 // The row can be too short to reach the open picture until its circle has finished growing.
@@ -720,6 +752,7 @@ $('picked-save').onclick = say(async () => {
 })
 $('edit').onclick = guard(() => editImage(shown))
 $('remove').onclick = guard(() => removeImage(shown))
+$('find').closest('.page').addEventListener('scroll', event => { if (body.dataset.page === 'all') allTop = event.target.scrollTop }, { passive: true })
 $('find').addEventListener('input', () => { drawAll(); $('find').closest('.page').scrollTop = 0 })
 $('find').addEventListener('keydown', event => {
   if (event.key === 'Enter') { event.preventDefault(); const [first] = matches(); if (first && $('find').value.trim()) openImage(first) }
@@ -731,7 +764,7 @@ addEventListener('keydown', event => {
   if ($('sure').open) return
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && body.dataset.page === 'words' && body.dataset.view === 'write' && !state?.job) { event.preventDefault(); submit() }
   if (event.key === 'Escape' && picked.size) return $('picked-none').click()
-  if (event.key === 'Escape') { if (body.dataset.page !== 'words') setPage('words'); else if (body.dataset.view === 'picture') setView('write'); else if (shown && !state?.job) { setView('picture'); $('strip').focus() } }
+  if (event.key === 'Escape') { if (screenNow() !== 'words') goBack(); else if (shown && !state?.job) { setView('picture'); $('strip').focus() } }
   // With nothing written yet, the arrow keys move the cards even while the box is focused.
   if (body.dataset.view === 'write' && body.dataset.page === 'words' && /^Arrow(Left|Right)$/.test(event.key) && (document.activeElement !== prompt || !prompt.value)) { event.preventDefault(); moveDeck(event.key === 'ArrowRight' ? 1 : -1) }
   else if (body.dataset.view === 'picture' && /^Arrow(Left|Right)$/.test(event.key)) { const next = images[images.indexOf(shown) + (event.key === 'ArrowRight' ? 1 : -1)]; if (next) { event.preventDefault(); openImage(next) } }
