@@ -80,8 +80,11 @@ const routes = {
   'POST /api/open-pictures': () => openPath(gallery.saveFolder()),
   'POST /api/pictures/choose': () => studio.choosePicturesFolder(),
   'POST /api/pictures/reset': () => studio.resetPicturesFolder(),
-  'POST /api/models/refresh': () => { studio.refreshModels(); studio.clearNotice() },
+  'POST /api/models/refresh': async () => { await studio.refreshModels(); studio.clearNotice() },
 }
+
+let started
+const ready = new Promise(resolve => { started = resolve })
 
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -92,6 +95,8 @@ const server = http.createServer(async (req, res) => {
     const { pathname } = new URL(req.url, 'http://localhost')
     const route = routes[`${req.method} ${pathname}`]
     if (route) {
+      // The page may ask before the app knows the computer and its models.
+      if (pathname !== '/api/hello') await ready
       await route(req, res)
       if (!res.headersSent) json(res, 200, { ok: true })
       return
@@ -131,7 +136,8 @@ try { await listen(FIRST_PORT) } catch (error) {
 }
 
 machine.identify(engine.detectDevice())
-studio.refreshModels()
+await studio.refreshModels()
+started()
 studio.preload()
 
 const url = `http://127.0.0.1:${port}`

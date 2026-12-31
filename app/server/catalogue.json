@@ -3,7 +3,7 @@
     {
       "id": "qwen-image-2.1",
       "name": "Qwen Image 2.1",
-      "suits": { "shared": [24], "card": [20] },
+      "memory": { "run": 12, "most": 15, "low": 7.5 },
       "summary": "Best for realistic pictures, readable lettering and photo edits.",
       "license": "Qwen Research License",
       "commercial": false,
@@ -81,7 +81,8 @@
     {
       "id": "flux2-klein-4b",
       "name": "FLUX.2 klein 4B",
-      "suits": { "shared": [16, 22], "card": [8, 18] },
+      "memory": { "run": 6.1, "most": 6.1, "low": 4.6 },
+      "quick": true,
       "summary": "Smaller and quicker. Creates and edits.",
       "license": "Apache 2.0",
       "commercial": true,
@@ -126,8 +127,58 @@
       ]
     },
     {
+      "id": "flux2-klein-4b-small",
+      "name": "FLUX.2 klein Small",
+      "memory": { "run": 5.25, "most": 5.25, "low": 3.9 },
+      "quick": true,
+      "replaces": "flux2-klein-4b",
+      "summary": "Made for computers with little memory. Creates and edits.",
+      "license": "Apache 2.0",
+      "commercial": true,
+      "licenseUrl": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B",
+      "canEdit": true,
+      "maxPhotos": 3,
+      "baseSize": 1024,
+      "multiple": 32,
+      "sampler": "euler",
+      "modes": [
+        {
+          "id": "fast",
+          "name": "Fast",
+          "steps": 4,
+          "cfg": 1
+        }
+      ],
+      "defaultMode": "fast",
+      "files": [
+        {
+          "name": "flux-2-klein-4b-Q3_K_M.gguf",
+          "url": "https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF/resolve/a09d5bb51ac4000ccd9643d10e9db3ed14200508/flux-2-klein-4b-Q3_K_M.gguf",
+          "size": 2124489280,
+          "sha256": "0f27104f7b5842b7bfd5909645c60208cbb6b8d43f5d65f58b085f45ed18c9e1",
+          "flag": "--diffusion-model"
+        },
+        {
+          "name": "Qwen3-4B-Q3_K_M.gguf",
+          "url": "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/22c9fc8a8c7700b76a1789366280a6a5a1ad1120/Qwen3-4B-Q3_K_M.gguf",
+          "size": 2075618592,
+          "sha256": "e78ff54a67f3b3f57e637fbf0770d5b73c1e215ea7c0153980f1e8140c2b2486",
+          "flag": "--llm"
+        },
+        {
+          "name": "flux2-vae.safetensors",
+          "url": "https://huggingface.co/Comfy-Org/vae-text-encorder-for-flux-klein-4b/resolve/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/split_files/vae/flux2-vae.safetensors",
+          "size": 336211292,
+          "sha256": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
+          "flag": "--vae",
+          "folder": "flux2-klein-4b"
+        }
+      ]
+    },
+    {
       "id": "z-image-turbo",
       "name": "Z-Image Turbo",
+      "memory": { "run": 7.1, "most": 7.1, "low": 4.9 },
       "summary": "Photographic pictures from text only.",
       "license": "Apache 2.0",
       "commercial": true,

@@ -35,11 +35,29 @@ NVIDIA cards use CUDA, other cards use Vulkan, and Macs use Metal. Without a sup
 
 | Model | Download | Creates | Edits photos | License |
 |---|---|---|---|---|
-| Qwen Image 2.1 (default) | 12.3 GB | Yes | Yes | **Non-commercial use only** (Qwen Research License) |
+| Qwen Image 2.1 | 12.3 GB | Yes | Yes | **Non-commercial use only** (Qwen Research License) |
 | FLUX.2 klein 4B | 5.4 GB | Yes | Yes | Apache 2.0, commercial use allowed |
+| FLUX.2 klein Small | 4.5 GB | Yes | Yes | Apache 2.0, commercial use allowed |
 | Z-Image Turbo | 6.7 GB | Yes | No | Apache 2.0, commercial use allowed |
 
-FLUX.2 and Z-Image share one 2.5 GB file, so the second of the two is a smaller download.
+The app looks at the computer's memory and graphics, picks a model to start with, and labels each one:
+
+| Computer | Recommended | Works well | Could work | Not a fit |
+|---|---|---|---|---|
+| Mac, 8 GB | FLUX.2 klein Small | | Z-Image | Qwen Image |
+| Mac, 16 or 18 GB | FLUX.2 klein 4B | Z-Image | Qwen Image | |
+| Mac, 24 GB or more | Qwen Image | FLUX.2 klein 4B, Z-Image | | |
+| Graphics card, 4 or 6 GB | FLUX.2 klein Small | | Qwen Image, Z-Image | |
+| Graphics card, 8 or 12 GB | FLUX.2 klein 4B | Z-Image | Qwen Image | |
+| Graphics card, 16 GB or more | Qwen Image | FLUX.2 klein 4B, Z-Image | | |
+| Graphics built into a PC's processor, 16 GB | FLUX.2 klein 4B | | Qwen Image, Z-Image | |
+| Processor only, 16 GB | FLUX.2 klein 4B, very slow | | Z-Image, very slow | Qwen Image |
+
+"Could work" means the model is larger than the memory it can use, or the computer is slow for it. Where memory is short, the app loads the model in parts for each picture, so a slow USB drive makes it slower still. The limits come from memory measured on a Mac and have not been tested on every kind of computer. If a card's memory cannot be read, the models have no labels.
+
+FLUX.2 klein Small takes the place of FLUX.2 klein 4B only where the normal one does not fit.
+
+FLUX.2 klein 4B and Z-Image share one 2.5 GB file, so the second of the two is a smaller download.
 
 The Qwen files are a community version ([chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized)) with reduced content filtering. You are responsible for what you make with it.
 
@@ -54,6 +72,10 @@ One 1024 x 1024 picture with the model already loaded:
 | Apple M5 Pro, 24 GB | Qwen Image 2.1, Fast (4 steps) | 30 s |
 | Apple M5 Pro, 24 GB | Qwen Image 2.1, Fine (8 steps) | 58 s |
 | Apple M5 Pro, 24 GB | Qwen Image 2.1, photo edit, Fast | 51 s |
+| Apple M5 Pro, 24 GB | FLUX.2 klein 4B (4 steps) | 14 s |
+| Apple M5 Pro, 24 GB | FLUX.2 klein 4B, photo edit | 31 s |
+| Apple M5 Pro, 24 GB | FLUX.2 klein Small (4 steps) | 14 s |
+| Apple M5 Pro, 24 GB | Z-Image Turbo (8 steps) | 41 s |
 
 The model starts loading when the app opens, about 10 seconds on that Mac, and the app shows how far it is. A picture asked for sooner waits for it. The model's name is at the top of the home screen: click it to choose another model. The button beside it unloads the model to free memory, and the next picture loads it again. The Models screen has the same button, and shows how much memory the loaded model takes. Making a picture needs some more on top of that.
 
@@ -70,7 +92,7 @@ The model starts loading when the app opens, about 10 seconds on that Mac, and t
 
 - **Setup stopped:** start the launcher again. Downloads continue where they stopped.
 - **Repair on macOS or Linux:** `bash mac.sh --setup` or `bash linux.sh --setup`. On Windows, delete `runtime\windows\setup.json` and start again.
-- **Not enough memory:** choose FLUX.2 klein, or close other apps that use the graphics card.
+- **Not enough memory:** choose a model with a better label, or close other apps that use the graphics card.
 - **Engine details:** `runtime/<system>/engine.log`
 
 ## Privacy

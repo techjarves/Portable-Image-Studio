@@ -167,7 +167,7 @@ test('model loading is reported as one rising share of all its parts', async () 
 })
 
 test('the memory a model takes is read from the engine and the graphics card', async () => {
-  const { modelMemory, cardMemory } = await load('engine.mjs')
+  const { modelMemory } = await load('engine.mjs'), { nvidiaMemory: cardMemory } = await load('specs.mjs')
   assert.equal(modelMemory('[I] Diffusion model weights: 4000.50 MiB --- a.cpp:1\n[I] Conditioner model weights: 5000.00 MiB\n[I] VAE weights: 999.50 MiB\n'), 10000 * 1048576)
   assert.equal(modelMemory('nothing here'), 0)
   assert.equal(cardMemory('12282\r\n'), 12282 * 1048576)
@@ -177,12 +177,63 @@ test('the memory a model takes is read from the engine and the graphics card', a
   assert.equal(cardMemory(''), null)
 })
 
-test('a model is recommended only where it suits the memory', async () => {
-  const { suits, allModels } = await load('models.mjs')
-  const named = (engine, gb) => allModels().filter(item => suits(item, engine, gb * 2 ** 30)).map(item => item.id)
-  for (const [engine, gb] of [['metal', 16], ['metal', 18], ['cpu', 15.5], ['cuda', 8], ['cuda', 12], ['cuda', 15.99]]) assert.deepEqual(named(engine, gb), ['flux2-klein-4b'], `${engine} ${gb}`)
-  for (const [engine, gb] of [['metal', 23.5], ['metal', 24], ['metal', 128], ['cuda', 20], ['cuda', 23.99]]) assert.deepEqual(named(engine, gb), ['qwen-image-2.1'], `${engine} ${gb}`)
-  for (const [engine, gb] of [['metal', 8], ['cuda', 6], ['vulkan', 0]]) assert.deepEqual(named(engine, gb), [], `${engine} ${gb}`)
+test('every kind of computer gets the right labels', async () => {
+  const { advise } = await load('fit.mjs'), { allModels } = await load('models.mjs')
+  const Q = 'qwen-image-2.1', F = 'flux2-klein-4b', S = 'flux2-klein-4b-small', Z = 'z-image-turbo'
+  const check = (name, kind, engine, memory, card, expected) => {
+    const { list, fits, recommended } = advise(allModels(), { kind, engine, memory: memory * 2 ** 30, card: card && card * 2 ** 30 })
+    assert.deepEqual(Object.fromEntries(list.map(({ id }) => [id, id === recommended ? 'best' : fits.get(id)?.level])), expected, name)
+  }
+  check('8 GB Mac', 'shared', 'metal', 8, null, { [Q]: 'no', [S]: 'best', [Z]: 'could' })
+  const args = (id, gb) => advise(allModels(), { kind: 'shared', engine: 'metal', memory: gb * 2 ** 30, card: null }).fits.get(id).args.join(' ')
+  assert.equal(args(S, 8), '--max-vram 3 --params-backend disk')
+  assert.equal(args(Q, 16), '--max-vram 7 --params-backend disk')
+  assert.equal(args(F, 16) + args(Q, 24), '')
+  check('16 GB Mac', 'shared', 'metal', 16, null, { [Q]: 'could', [F]: 'best', [Z]: 'good' })
+  check('12 GB of shared memory', 'shared', 'vulkan', 11.7, null, { [Q]: 'could', [F]: 'best', [Z]: 'could' })
+  check('18 GB Mac', 'shared', 'metal', 18, null, { [Q]: 'could', [F]: 'best', [Z]: 'good' })
+  check('24 GB Mac', 'shared', 'metal', 24, null, { [Q]: 'best', [F]: 'good', [Z]: 'good' })
+  check('64 GB Mac', 'shared', 'metal', 64, null, { [Q]: 'best', [F]: 'good', [Z]: 'good' })
+  check('4 GB card', 'card', 'cuda', 15.8, 4, { [Q]: 'could', [S]: 'best', [Z]: 'could' })
+  check('6 GB card', 'card', 'cuda', 15.8, 5.997, { [Q]: 'could', [S]: 'best', [Z]: 'could' })
+  check('8 GB card', 'card', 'cuda', 15.8, 7.996, { [Q]: 'could', [F]: 'best', [Z]: 'good' })
+  check('12 GB card', 'card', 'vulkan', 31.8, 11.98, { [Q]: 'could', [F]: 'best', [Z]: 'good' })
+  check('16 GB card', 'card', 'cuda', 31.8, 15.99, { [Q]: 'best', [F]: 'good', [Z]: 'good' })
+  check('2 GB card', 'card', 'cuda', 15.8, 2, { [Q]: 'no', [S]: 'no', [Z]: 'no' })
+  check('built-in graphics, 8 GB', 'shared', 'vulkan', 7.7, null, { [Q]: 'no', [S]: 'best', [Z]: 'could' })
+  check('built-in graphics, 32 GB', 'shared', 'vulkan', 31.3, null, { [Q]: 'could', [F]: 'best', [Z]: 'could' })
+  check('processor, 16 GB', 'processor', 'cpu', 15.5, null, { [Q]: 'no', [F]: 'best', [Z]: 'could' })
+  check('processor, 8 GB', 'processor', 'cpu', 7.7, null, { [Q]: 'no', [S]: 'best', [Z]: 'no' })
+  check('card of unknown size', 'card', 'vulkan', 31.8, null, { [Q]: undefined, [F]: undefined, [Z]: undefined })
+})
+
+test('the kind of graphics is known from its name on every system', async () => {
+  const { kindOf } = await load('specs.mjs')
+  assert.equal(kindOf('metal', 'Apple M5 Pro'), 'shared')
+  assert.equal(kindOf('cuda', 'NVIDIA GeForce RTX 3060'), 'card')
+  assert.equal(kindOf('cpu', 'AMD Ryzen 7'), 'processor')
+  for (const name of ['AMD Radeon RX 7800 XT (RADV NAVI32)', 'AMD Radeon(TM) RX 6600', 'Intel(R) Arc(TM) A770 Graphics', 'Intel(R) Arc(tm) B580 Graphics (BMG G21)', 'AMD Radeon RX Vega 64', 'AMD Radeon Pro W6600', 'NVIDIA GeForce GTX 1070', 'Intel(R) Arc(TM) Pro B50 Graphics']) assert.equal(kindOf('vulkan', name), 'card', name)
+  for (const name of ['AMD Radeon(TM) Graphics', 'AMD Radeon 780M Graphics (RADV PHOENIX)', 'AMD Radeon RX Vega 11 Graphics (RADV RAVEN)', 'Intel(R) UHD Graphics 770', 'Intel(R) Iris(R) Xe Graphics', 'Intel(R) Arc(TM) Graphics', 'Intel(R) Arc(TM) 140V GPU (16GB)']) assert.equal(kindOf('vulkan', name), 'shared', name)
+  assert.equal(kindOf('vulkan', 'llvmpipe (LLVM 19.1.0, 256 bits)'), 'processor')
+})
+
+test('graphics memory is read from each system', async () => {
+  const { nvidiaMemory, registryMemory, linuxMemory } = await load('specs.mjs'), gb = 2 ** 30
+  assert.equal(nvidiaMemory('8188\r\n'), 8188 * 1048576)
+  assert.equal(nvidiaMemory('8188\n24564\n'), null)
+  assert.equal(nvidiaMemory('[N/A]\n'), null)
+  const key = 'HKEY_LOCAL_MACHINE\\SYSTEM\\Class\\{4d36e968}\\000'
+  const names = `\r\n${key}0\r\n    DriverDesc    REG_SZ    Intel(R) UHD Graphics\r\n\r\n${key}1\r\n    DriverDesc    REG_SZ    AMD Radeon RX 7800 XT\r\n\r\nEnd of search: 2 match(es) found.\r\n`
+  const sizes = `\r\n${key}0\r\n    HardwareInformation.qwMemorySize    REG_QWORD    0x8000000\r\n\r\n${key}1\r\n    HardwareInformation.qwMemorySize    REG_QWORD    0x3ff000000\r\n\r\nEnd of search: 2 match(es) found.\r\n`
+  assert.equal(registryMemory(names, sizes, 'AMD Radeon RX 7800 XT'), 0x3ff000000)
+  assert.equal(registryMemory(names, sizes, 'Something else'), null)
+  assert.equal(registryMemory('', '', 'AMD Radeon RX 7800 XT'), null)
+  const drm = path.join(root, 'drm'), card = (name, files) => { fs.mkdirSync(path.join(drm, name, 'device'), { recursive: true }); for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(drm, name, 'device', file), text) }
+  assert.equal(linuxMemory(drm), null)
+  card('card0', { vendor: '0x1002\n', mem_info_vram_total: `${512 * 1048576}\n` })
+  assert.equal(linuxMemory(drm), null)
+  card('card1', { vendor: '0x8086\n', resource: '0x0000000080000000 0x0000000080ffffff 0x0000000000140204\n0x0000000000000000 0x0000000000000000 0x0000000000000000\n0x0000004000000000 0x00000042ffffffff 0x000000000014220c\n' })
+  assert.equal(linuxMemory(drm), 12 * gb)
 })
 
 test('several pictures download as one zip that opens', async () => {

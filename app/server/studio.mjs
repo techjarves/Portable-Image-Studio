@@ -6,16 +6,20 @@ import * as machine from './machine.mjs'
 import * as engine from './engine.mjs'
 import * as gallery from './gallery.mjs'
 import { chooseFolder } from './picker.mjs'
-import { allModels, findModel, publicModel, suits } from './models.mjs'
+import { allModels, findModel, publicModel } from './models.mjs'
+import { advise } from './fit.mjs'
+import { readSpecs } from './specs.mjs'
 import { cancelDownload, downloadState, startDownload } from './downloads.mjs'
 
 const settingsFile = path.join(DATA, 'settings.json')
-const settings = { theme: 'system', modelId: 'qwen-image-2.1', ...readJson(settingsFile, {}) }
+const settings = { theme: 'system', ...readJson(settingsFile, {}) }
 const listeners = new Set()
 const queue = []
 let active = null
 let notice = null
 let models = []
+let specs = null
+let advice = { list: [], fits: new Map(), recommended: null }
 // Set when the person unloads the model: it then stays out of memory until they load one or ask for a picture.
 let resting = false
 
@@ -37,7 +41,12 @@ const describe = job => ({
   startedAt: job.startedAt, expectedMs: job.expectedMs ?? null, cancelling: job.controller.signal.aborted, part: job.part ?? null,
 })
 
-export const refreshModels = () => { models = allModels().map(publicModel) }
+export async function refreshModels() {
+  specs ||= await readSpecs(machine.preferredEngine, machine.gpuName)
+  models = allModels().map(publicModel)
+  advice = advise(allModels(), specs)
+}
+engine.fitWith(model => advice.fits.get(model.id)?.args || [])
 
 // Loading ahead of time is not a job the page has to wait for, unless a picture is already waiting behind it.
 const current = () => {
@@ -52,8 +61,20 @@ const describeFolder = () => {
   return { chosen, missing: !!chosen && gallery.saveFolder() !== chosen }
 }
 
+// The drive may move between computers. A model chosen on another one is not used where it does not fit, unless it is chosen here too.
+const here = () => specs && [specs.kind, specs.memory, specs.card].join('|')
+const chosenId = () => {
+  const { list, fits, recommended } = advice
+  const kept = list.some(model => model.id === settings.modelId) && (fits.get(settings.modelId)?.level !== 'no' || settings.chosenOn === here())
+  return kept ? settings.modelId : recommended || list[0]?.id
+}
+const shown = () => advice.list.map(({ id }) => {
+  const fit = advice.fits.get(id), best = id === advice.recommended
+  return { ...models.find(model => model.id === id), fit: fit && { level: best ? 'best' : fit.level, note: best && !/slow without/i.test(fit.note) ? '' : fit.note } }
+})
+
 export const snapshot = () => ({
-  settings, models, recommended, notice, pictures: describeFolder(), now: Date.now(),
+  settings: { ...settings, modelId: chosenId() }, models: shown(), notice, pictures: describeFolder(), now: Date.now(),
   computer: { name: machine.gpuName, engine: engine.activeEngine || machine.preferredEngine || null },
   loaded: engine.loadedModel(), memory: engine.loadedMemory(), job: current(), queue: queue.map(describe),
   loading: active?.kind === 'load' ? { modelId: active.model.id, part: active.part ?? 0 } : null, download: downloadState(),
@@ -62,12 +83,6 @@ export const snapshot = () => ({
 const send = (type, data) => { for (const listener of listeners) listener(type, data) }
 const changed = () => send('state', snapshot())
 
-// Which model to recommend depends on the memory of this computer, or of its graphics card.
-let recommended = null
-if (machine.preferredEngine) engine.memoryTotal(machine.preferredEngine).then(memory => {
-  recommended = allModels().find(model => suits(model, machine.preferredEngine, memory))?.id || null
-  if (recommended) changed()
-})
 engine.whenStopped(changed)
 export function subscribe(listener) {
   listeners.add(listener)
@@ -79,7 +94,7 @@ export function subscribe(listener) {
 
 export function updateSettings(patch) {
   if (['system', 'light', 'dark'].includes(patch.theme)) settings.theme = patch.theme
-  if (typeof patch.modelId === 'string' && findModel(patch.modelId)) { settings.modelId = patch.modelId; resting = false }
+  if (typeof patch.modelId === 'string' && findModel(patch.modelId)) { settings.modelId = patch.modelId; settings.chosenOn = here(); resting = false }
   writeJson(settingsFile, settings)
   preload()
   changed()
@@ -114,7 +129,7 @@ function enqueue(job) {
 
 // Puts the chosen model in memory while the person is still writing, so the first picture starts at once.
 export function preload() {
-  const model = findModel(settings.modelId)
+  const model = findModel(chosenId())
   if (resting || !listeners.size || !model || !models.find(item => item.id === model.id)?.installed) return
   if (queue.some(job => job.kind !== 'load') || (active && active.kind !== 'load')) return
   queue.length = 0
@@ -240,7 +255,7 @@ export async function download(modelId) {
     startDownload(model, () => { resolve(); changed() }).then(resolve, error => {
       reject(error)
       if (!error.cancelled) notice = { kind: 'error', code: 'download', message: error.code === 'ENOSPC' ? 'The drive is full.' : `The download stopped. ${error.status ? error.message : 'Check the internet connection, then continue where it left off.'}` }
-    }).finally(() => { refreshModels(); preload(); changed() })
+    }).finally(async () => { await refreshModels(); preload(); changed() })
   })
 }
 export { cancelDownload }

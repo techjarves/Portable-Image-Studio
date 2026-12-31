@@ -465,13 +465,14 @@ function useModel(item) {
   ask(`Switch to ${item.name}?`, state.job ? `The picture being made is finished first. Your next one unloads ${old.name} and loads ${item.name}.` : `This unloads ${old.name} and loads ${item.name}. It takes a few seconds.`, 'Not now', 'Switch', change)
 }
 const licence = item => item.custom ? 'Check the license that came with this file.' : make('span', {}, make('b', { textContent: item.commercial ? 'Commercial use allowed. ' : 'Non-commercial use only. ' }), make('a', { href: item.licenseUrl, target: '_blank', rel: 'noreferrer', textContent: item.license }))
-const LOGOS = { 'qwen-image-2.1': 'qwen', 'flux2-klein-4b': 'flux', 'z-image-turbo': 'alibaba' }
+const FITS = { best: 'Recommended', good: 'Works well', could: 'Could work', no: 'Not a fit' }
+const LOGOS = { 'qwen-image-2.1': 'qwen', 'flux2-klein-4b': 'flux', 'flux2-klein-4b-small': 'flux', 'z-image-turbo': 'alibaba' }
 const logoFile = item => `logos/${LOGOS[item.id] || 'own'}.svg`
 const logo = item => make('span', { className: 'logo' }, make('img', { src: logoFile(item), alt: '' }))
 let modelsKey = ''
 function drawModels() {
   const { download } = state
-  const key = JSON.stringify([state.models, state.recommended, state.settings.modelId, download?.modelId, download?.phase, !!download])
+  const key = JSON.stringify([state.models, state.settings.modelId, download?.modelId, download?.phase, !!download])
   if (key !== modelsKey) {
     modelsKey = key
     const focus = document.activeElement?.dataset?.focus
@@ -493,7 +494,7 @@ function drawModels() {
         action.lastChild.id = 'power'
       }
       else button('Use this', () => useModel(item))
-      return make('article', { className: 'model panel' }, make('div', { className: 'face' }, logo(item), make('span', { className: 'weight', textContent: item.size ? `Size ${gigabytes(item.size)}` : '' })), make('h3', { textContent: item.name }, ...(item.id === state.recommended ? [make('span', { className: 'tip', textContent: 'Recommended', title: 'Suits the memory of this computer' })] : [])), make('p', { textContent: item.summary }), make('p', { className: 'rule' }, licence(item)), action)
+      return make('article', { className: 'model panel' }, make('div', { className: 'face' }, logo(item), make('span', { className: 'weight', textContent: item.size ? `Size ${gigabytes(item.size)}` : '' })), make('h3', { textContent: item.name }, ...(item.fit ? [make('span', { className: `tip ${item.fit.level}`, textContent: FITS[item.fit.level] })] : [])), make('p', { textContent: item.summary }), make('p', { className: 'rule' }, licence(item)), ...(item.fit?.note ? [make('p', { className: 'rule', textContent: item.fit.note })] : []), action)
     }))
     if (focus) [...document.querySelectorAll('[data-focus]')].find(node => node.dataset.focus === focus)?.focus()
   }
