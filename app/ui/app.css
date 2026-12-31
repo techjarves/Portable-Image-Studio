@@ -177,6 +177,7 @@ body:not([data-page="words"]) .toast { background: var(--raised); bottom: 40px }
 
 /* The open picture, with its words and buttons under it and the other pictures beside it. */
 .viewer { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; background: var(--sheet) } body:not([data-view="picture"]) .viewer { visibility: hidden }
+.to-home { position: absolute; z-index: 1; left: 32px; top: 24px; height: 44px; padding: 0 19px 0 15px; border-radius: 99px; display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 600; background: var(--field); transition: background-color .2s } .to-home:hover { background: color-mix(in srgb, var(--ink) 22%, transparent) } .to-home:focus-visible { border-radius: 99px; outline-offset: 2px } .to-home svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round }
 .view { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px 28px 24px 32px }
 #picture { flex: none; display: block; border-radius: 32px; background: var(--field) }
 .about { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; padding: 0 4px }
@@ -196,7 +197,7 @@ body:not([data-page="words"]) .toast { background: var(--raised); bottom: 40px }
 @media (max-width: 900px) {
   :root { --edge: 22px }
   /* No room beside the picture: back is at the top, and the other pictures are one row at the bottom. */
-  .viewer { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) } .rail { display: contents } .rail header { grid-row: 1; padding: 14px 16px 0 } .view { grid-row: 2; padding: 14px 16px; gap: 14px } #picture { border-radius: 24px }
+  .viewer { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) } .rail { display: contents } .rail header { grid-area: 1 / 1; padding: 14px 16px 0 64px } .to-home { position: relative; grid-area: 1 / 1; left: 16px; top: 14px; width: 40px; height: 40px; padding: 0; justify-content: center } .to-home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } .view { grid-row: 2; padding: 14px 16px; gap: 14px } #picture { border-radius: 24px }
   .row { grid-row: 3; margin: 0; padding: 6px 16px 18px; display: flex; overflow: auto hidden } .row button { flex: none; width: 62px } .row [aria-current] { box-shadow: 0 0 0 2px var(--sheet), 0 0 0 5px var(--ink) }
   .model { grid-template-columns: 1fr } .model .do { grid-column: 1; grid-row: auto; text-align: left; margin-top: 8px }
   .toast { bottom: 122px }

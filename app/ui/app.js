@@ -30,13 +30,24 @@ const model = () => state?.models.find(item => item.id === state.settings.modelI
 function layout() {
   const { naturalWidth: w, naturalHeight: h } = picture, view = $('view'), about = $('about')
   if (!w) return
+  view.style.paddingTop = ''
   const style = getComputedStyle(view), room = view.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-  const tall = view.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - parseFloat(style.rowGap)
+  const top = parseFloat(style.paddingTop), tall = view.clientHeight - top - parseFloat(style.paddingBottom) - parseFloat(style.rowGap)
   let width = room
-  // The words can take more lines under a narrow picture, which leaves the picture less height.
-  for (let pass = 0; pass < 4; pass++) {
-    about.style.width = `${Math.min(room, Math.max(width, 600))}px`
-    width = Math.min(room, Math.max(120, tall - about.offsetHeight) * w / h)
+  const fit = height => {
+    // The words can take more lines under a narrow picture, which leaves the picture less height.
+    for (let pass = 0; pass < 4; pass++) {
+      about.style.width = `${Math.min(room, Math.max(width, 600))}px`
+      width = Math.min(room, Math.max(120, height - about.offsetHeight) * w / h)
+    }
+  }
+  fit(tall)
+  // The Home button sits beside a narrow picture. A wide one starts below it.
+  const home = $('to-home'), beside = home.offsetWidth + 16
+  if (getComputedStyle(home).position === 'absolute' && (room - width) / 2 < beside) {
+    const taken = home.offsetHeight + 16
+    view.style.paddingTop = `${top + taken}px`
+    fit(tall - taken)
   }
   Object.assign(picture.style, { width: `${width}px`, height: `${width * h / w}px` })
 }
@@ -619,6 +630,7 @@ for (const button of document.querySelectorAll('.layouts button')) button.onclic
 setLayout(localStorage.getItem('layout') === 'list' ? 'list' : 'cards')
 $('back').onclick = $('leave').onclick = goBack
 $('every').onclick = () => setPage('all')
+$('to-home').onclick = () => setPage('words')
 $('add-photo').onclick = () => $('photo-file').click()
 $('photo-file').onchange = guard(async event => { const files = [...event.target.files]; event.target.value = ''; await addPhotos(files) })
 $('refresh').onclick = guard(() => post('models/refresh'))
