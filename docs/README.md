@@ -79,4 +79,4 @@ Pictures, photos and prompts stay on your computer. The app goes online only to 
 
 ## Credits
 
-Image engine: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (MIT). Runs on [Node.js](https://nodejs.org). Font: Figtree (SIL Open Font License, see `app/ui/fonts/LICENSE.txt`). App license: see [LICENSE](LICENSE).
+Image engine: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (MIT). Runs on [Node.js](https://nodejs.org). Font: Figtree (SIL Open Font License, see `app/ui/fonts/LICENSE.txt`). Model logos: [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT, see `app/ui/logos/LICENSE.txt`); they are trademarks of their owners. App license: see [LICENSE](LICENSE).

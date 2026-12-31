@@ -106,29 +106,31 @@ textarea { display: block; width: 100%; height: 28px; max-height: 112px; padding
 .notice { margin-top: 10px; font-size: 16px; color: var(--bad); font-weight: 700; max-width: 75ch }
 
 .page { padding: 24px var(--edge) 48px; overflow: auto; min-height: 0 }
-h2 { width: fit-content; max-width: 100%; margin-bottom: 24px }
-.model { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 40px; align-items: center; padding: 24px 0; border-top: 2px solid var(--line) }
-.model h3 { font-size: 27px; line-height: 1.15; font-weight: 700 }
-.model p { max-width: 65ch } .model .rule { color: var(--soft) } .model .rule b { color: var(--ink) }
-.model .do { grid-column: 2; grid-row: 1 / span 3; text-align: right }
-.model progress { width: 220px; height: 8px; display: block; margin-top: 10px; appearance: none; border: 0; background: var(--line) }
 progress::-webkit-progress-bar { background: color-mix(in oklab, var(--line) 50%, transparent) } progress::-webkit-progress-value { background: var(--act) } progress::-moz-progress-bar { background: var(--act) }
 .line { font-weight: 700; border: 2px solid; padding: 9px 20px; border-radius: 99px; transition: background-color .2s, color .2s }
 .line:hover { background: var(--ink); color: var(--sheet); border-color: var(--ink) }
-#models { border-bottom: 2px solid var(--line) }
-.note { padding-top: 22px; max-width: 70ch }
-.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 40px 56px; max-width: 1100px }
-.settings legend, .settings b, .settings label:not(.choice *) { font-weight: 700 }
-.settings legend { padding: 0; margin-bottom: 8px }
-.settings input[inputmode] { display: block; width: 100%; margin: 8px 0 6px; padding: 11px 14px; background: var(--field); border: 2px solid var(--line); border-radius: 8px; font-weight: 500 }
-.settings input::placeholder { color: var(--soft); opacity: 1 }
-.settings #folder { overflow-wrap: anywhere } .two { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px }
-.settings small { font-size: 15px; font-weight: 500; color: var(--soft) } .settings p { margin-bottom: 14px }
 body:not([data-page="words"]) .toast { background: var(--raised); bottom: 40px } body[data-page="all"] .toast { left: 50%; bottom: 100px; translate: -50% 0; white-space: nowrap }
-.page h2:not(.hidden) { font: 600 34px/1.25 Figtree, system-ui, sans-serif; letter-spacing: -.01em }
 .page .line { border: 0; background: var(--field); font-weight: 600; font-size: 16px; padding: 11px 20px } .page .line:hover { background: color-mix(in srgb, var(--ink) 22%, transparent); color: var(--ink) }
-.page .settings input[inputmode] { border: 0; border-radius: 99px; padding: 11px 18px }
-.page .model { border-top-width: 1px } #models { border-bottom-width: 1px }
+/* Settings and Models: rounded cards in the middle, with Home and the name of the screen at the top. */
+.top .to-home { position: static; flex: none } [data-page="all"] .top .to-home, body:not([data-page="all"]) #back { display: none }
+:is([data-page="models"], [data-page="settings"]) { .top { padding: 24px 32px 0 } .titles b { font-size: 26px; font-weight: 600; line-height: 1.2 } }
+[data-page="models"] [data-name="models"], [data-page="settings"] [data-name="settings"] { flex: 1; display: flex; flex-direction: column; padding: 24px 32px 32px }
+.panel { padding: 28px; border-radius: 32px; background: var(--panel); box-shadow: 0 0 0 1px var(--field); min-width: 0 } .panel h3 { font-size: 22px; font-weight: 600; line-height: 1.25 }
+.settings { width: 100%; max-width: 1120px; margin: auto; display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px }
+.settings .panel > h3 { margin-bottom: 20px } .new-ones { grid-row: span 2; display: flex; flex-direction: column; gap: 26px } .settings .panel.new-ones > h3 { margin: 0 } .settings .wide { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px }
+.settings :is(b, label:not(.choice *)) { font-weight: 600 } .settings :is(p, small) { font-size: 15px; font-weight: 500; line-height: 1.4; color: var(--soft) } .settings #folder { overflow-wrap: anywhere; margin-bottom: 14px }
+.settings input[inputmode] { display: block; width: 100%; height: 46px; margin: 10px 0; padding: 0 18px; border: 0; border-radius: 99px; background: var(--field); font-weight: 500 } .settings input[inputmode]:focus-visible { border-radius: 99px; outline-offset: 2px } .settings input::placeholder { color: var(--soft); opacity: 1 }
+.settings .choice { width: fit-content; max-width: 100%; padding: 4px; gap: 0; border-radius: 99px; background: var(--field) } .new-ones .choice { margin-top: 10px } .settings .choice label { min-width: 38px; padding: 7px 16px; text-align: center; font-size: 16px; font-weight: 600 }
+.two { display: flex; flex-wrap: wrap; align-items: center; gap: 8px } .two .text { margin-left: 10px; font-size: 16px; font-weight: 600 }
+.latest { display: flex; gap: 10px; margin-bottom: 18px } .latest button { width: 64px; height: 64px; border-radius: 18px; overflow: hidden; background: var(--field) } .latest img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale .3s var(--ease) } .latest button:hover img { scale: 1.06 } .latest button:focus-visible { border-radius: 18px; outline-offset: 2px }
+.models { width: 100%; max-width: 1120px; margin: auto auto 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 16px } .note { width: 100%; max-width: 1120px; margin: 0 auto auto; padding: 16px 4px 0; font-size: 15px; color: var(--soft) } .note :is(code, .text) { color: var(--ink) }
+.model { min-height: 360px; display: flex; flex-direction: column } .model h3 { margin-bottom: 8px; overflow-wrap: anywhere } .model p { font-size: 16px; line-height: 1.4 } .model .rule { margin-top: 4px; font-size: 15px; color: var(--soft) } .rule b { font-weight: 500 } .rule a:hover { color: var(--ink) }
+.logo { flex: none; width: 84px; height: 84px; margin-bottom: 24px; border-radius: 26px; display: grid; place-items: center; background: var(--field) } [data-mode="dark"] .logo { background: #fff } .logo img { width: 48px; height: 48px }
+.model .do { margin-top: auto; padding-top: 22px } .do :is(.line, .go, .using) { display: grid; place-items: center; width: 100%; height: 44px; padding: 0; border-radius: 99px; font-size: 16px; font-weight: 600 } .using { background: var(--ink); color: var(--sheet) } .do progress { display: block; width: 100%; height: 8px; margin: 14px 0 6px; appearance: none; border: 0; border-radius: 99px; overflow: hidden; background: var(--line) } .do small { font-size: 15px; color: var(--soft); font-variant-numeric: tabular-nums }
+@media (max-width: 860px) {
+  :is([data-page="models"], [data-page="settings"]) { .top { padding: 14px 16px 0 } .page { padding: 18px 16px } } .settings { grid-template-columns: minmax(0, 1fr); margin-block: 0 auto } .panel { padding: 22px; border-radius: 28px } .models { margin-top: 0 }
+  .model { min-height: 0 } .logo { width: 56px; height: 56px; margin-bottom: 14px; border-radius: 18px } .logo img { width: 32px; height: 32px } .settings .choice label { padding: 7px 13px }
+}
 /* All pictures: the home screen's cards in a grid, with the search box where the typing box is. */
 .titles { margin-right: auto } .titles small { display: none } [data-page="all"] .titles :is(b, small) { display: block } [data-page="all"] .titles b { font-size: 24px; font-weight: 600; line-height: 1.25 } .titles small { margin-top: 3px; font-size: 15px; color: var(--soft); font-variant-numeric: tabular-nums }
 [data-page="all"] .top { padding: 24px 32px 22px } .page[data-name="all"] { padding: 6px 32px 120px }
@@ -199,7 +201,6 @@ body:not([data-page="words"]) .toast { background: var(--raised); bottom: 40px }
   /* No room beside the picture: back is at the top, and the other pictures are one row at the bottom. */
   .viewer { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) } .rail { display: contents } .rail header { grid-area: 1 / 1; padding: 14px 16px 0 64px } .to-home { position: relative; grid-area: 1 / 1; left: 16px; top: 14px; width: 40px; height: 40px; padding: 0; justify-content: center } .to-home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } .view { grid-row: 2; padding: 14px 16px; gap: 14px } #picture { border-radius: 24px }
   .row { grid-row: 3; margin: 0; padding: 6px 16px 18px; display: flex; overflow: auto hidden } .row button { flex: none; width: 62px } .row [aria-current] { box-shadow: 0 0 0 2px var(--sheet), 0 0 0 5px var(--ink) }
-  .model { grid-template-columns: 1fr } .model .do { grid-column: 1; grid-row: auto; text-align: left; margin-top: 8px }
   .toast { bottom: 122px }
 }
 @media (max-width: 900px) { .nav h1 { display: none } }

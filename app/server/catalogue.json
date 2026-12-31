@@ -80,7 +80,7 @@
     {
       "id": "flux2-klein-4b",
       "name": "FLUX.2 klein 4B",
-      "summary": "Smaller and quicker. Creates and edits, and allows commercial use.",
+      "summary": "Smaller and quicker. Creates and edits.",
       "license": "Apache 2.0",
       "commercial": true,
       "licenseUrl": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B",
@@ -126,7 +126,7 @@
     {
       "id": "z-image-turbo",
       "name": "Z-Image Turbo",
-      "summary": "Photographic pictures from text only. Allows commercial use.",
+      "summary": "Photographic pictures from text only.",
       "license": "Apache 2.0",
       "commercial": true,
       "licenseUrl": "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo",

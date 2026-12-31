@@ -80,9 +80,9 @@ function setPage(page) {
   const returning = trail.includes(page)
   body.dataset.page = page
   picked.clear()
-  $('where').textContent = page === 'all' ? 'All pictures' : 'Portable Image Studio'
+  $('where').textContent = { all: 'All pictures', models: 'Models', settings: 'Settings' }[page] || ''
   if (body.dataset.view !== 'write') setView('write')
-  if (page === 'words') { fit(); focusPrompt() } else $('back').focus()
+  if (page === 'words') { fit(); focusPrompt() } else $(page === 'all' ? 'back' : 'page-home').focus()
   if (page === 'all') {
     // Coming back shows the same pictures at the same place.
     if (!returning) { $('find').value = ''; allTop = 0 }
@@ -395,6 +395,8 @@ function drawLoaded() {
 }
 
 const licence = item => item.custom ? 'Check the license that came with this file.' : make('span', {}, make('b', { textContent: item.commercial ? 'Commercial use allowed. ' : 'Non-commercial use only. ' }), make('a', { href: item.licenseUrl, target: '_blank', rel: 'noreferrer', textContent: item.license }))
+const LOGOS = { 'qwen-image-2.1': 'qwen', 'flux2-klein-4b': 'flux', 'z-image-turbo': 'alibaba' }
+const logo = item => make('span', { className: 'logo' }, make('img', { src: LOGOS[item.id] ? `logos/${LOGOS[item.id]}.svg` : 'icon.svg', alt: '' }))
 let modelsKey = ''
 function drawModels() {
   const { download } = state
@@ -410,9 +412,9 @@ function drawModels() {
         button('Pause download', () => post('download/cancel'))
         action.append(make('progress', { id: 'bar', max: 1 }), make('small', { id: 'amount' }))
       } else if (!item.installed) button(`Download ${gigabytes(item.toDownload)}`, async () => { await post('settings', { modelId: item.id }); await post('download', { modelId: item.id }) }, using ? 'go' : 'line')
-      else if (using) action.append(make('b', { textContent: 'In use' }))
+      else if (using) action.append(make('b', { className: 'using', textContent: 'In use' }))
       else button('Use this', async () => { await post('settings', { modelId: item.id }); setPage('words') })
-      return make('article', { className: 'model' }, make('h3', { textContent: item.name }), make('p', { textContent: item.summary }), make('p', { className: 'rule' }, licence(item)), action)
+      return make('article', { className: 'model panel' }, logo(item), make('h3', { textContent: item.name }), make('p', { textContent: item.summary }), make('p', { className: 'rule' }, licence(item)), action)
     }))
     if (focus) [...document.querySelectorAll('[data-focus]')].find(node => node.dataset.focus === focus)?.focus()
   }
@@ -470,7 +472,13 @@ function drawRail() {
   for (const node of [...row.children]) if (!wanted.has(node)) node.remove()
   nodes.forEach((node, index) => { if (row.children[index] !== node) row.insertBefore(node, row.children[index] || null) })
   if (centred !== shown) centre()
+  drawLatest()
   drawDeck()
+}
+// The newest pictures, shown in Settings beside the folder they are saved in.
+function drawLatest() {
+  $('latest').hidden = !images.length
+  $('latest').replaceChildren(...images.slice(0, 4).map(image => make('button', { type: 'button', title: image.prompt, ariaLabel: `Show: ${image.prompt}`, onclick: () => openImage(image) }, make('img', { src: small(image), alt: '' }))))
 }
 // Keeps the open picture in sight among the small ones.
 function centre() {
@@ -630,7 +638,7 @@ for (const button of document.querySelectorAll('.layouts button')) button.onclic
 setLayout(localStorage.getItem('layout') === 'list' ? 'list' : 'cards')
 $('back').onclick = $('leave').onclick = goBack
 $('every').onclick = () => setPage('all')
-$('to-home').onclick = () => setPage('words')
+$('to-home').onclick = $('page-home').onclick = () => setPage('words')
 $('add-photo').onclick = () => $('photo-file').click()
 $('photo-file').onchange = guard(async event => { const files = [...event.target.files]; event.target.value = ''; await addPhotos(files) })
 $('refresh').onclick = guard(() => post('models/refresh'))
