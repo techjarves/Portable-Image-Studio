@@ -151,8 +151,8 @@ async function sharpen(image) {
 }
 const places = new WeakMap()
 function deckSize() {
-  // The cards leave some air above and below, except in a short window, where they need all the height.
-  const room = deck.clientHeight, height = Math.min(Math.max(room * .87, Math.min(room, 340)), innerWidth * .9, 600), width = height * .76, gap = innerWidth < 720 ? 14 : 28, side = .8
+  // The cards leave some air above and below. The New picture button sits in it.
+  const room = deck.clientHeight, height = Math.min(room * .87, room - 56, innerWidth * .9, 600), width = height * .76, gap = innerWidth < 720 ? 14 : 28, side = .8
   return { height, width, gap, side, reach: Math.ceil((innerWidth / 2 - width / 2) / (width * side + gap)) + 1 }
 }
 function drawDeck() {
@@ -183,6 +183,8 @@ function drawDeck() {
   })
   for (const node of [...deck.children]) if (!wanted.has(node)) node.remove()
   $('to-new').hidden = !centreCard
+  // Halfway between the cards and the box.
+  deck.parentNode.style.setProperty('--lift', `${((deck.clientHeight - height) / 2 - ($('form').offsetTop - deck.offsetTop - deck.clientHeight)) / 2}px`)
   $('see-all').hidden = !images.length
   $('see-all').textContent = images.length === 1 ? 'Your picture' : `All ${images.length} pictures`
   drawGlow()
