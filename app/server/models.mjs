@@ -43,11 +43,11 @@ export function engineArgs(model) {
   return [...args, ...(model.engineArgs || [])]
 }
 
-// Some models suit computers with little memory. A graphics card has its own; Macs and computers without a card share
+// Each model suits a range of memory; Qwen reached 15 GB while making pictures, FLUX.2 klein 6 GB. A graphics card has its own; Macs and computers without a card share
 // one memory with everything else, so they need more of it. The limits are in GB, and computers report a little less.
 export function suits(model, engine, memory) {
   const range = model.suits?.[engine === 'cuda' ? 'card' : 'shared']
-  return !!range && !!memory && memory >= (range[0] - 1) * 2 ** 30 && memory <= (range[1] + .5) * 2 ** 30
+  return !!range && !!memory && memory >= (range[0] - 1) * 2 ** 30 && memory <= ((range[1] ?? Infinity) + .5) * 2 ** 30
 }
 
 export function publicModel(model) {

@@ -3,6 +3,7 @@
     {
       "id": "qwen-image-2.1",
       "name": "Qwen Image 2.1",
+      "suits": { "shared": [24], "card": [20] },
       "summary": "Best for realistic pictures, readable lettering and photo edits.",
       "license": "Qwen Research License",
       "commercial": false,
@@ -80,7 +81,7 @@
     {
       "id": "flux2-klein-4b",
       "name": "FLUX.2 klein 4B",
-      "suits": { "shared": [16, 16], "card": [8, 16] },
+      "suits": { "shared": [16, 22], "card": [8, 18] },
       "summary": "Smaller and quicker. Creates and edits.",
       "license": "Apache 2.0",
       "commercial": true,

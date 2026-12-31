@@ -180,8 +180,9 @@ test('the memory a model takes is read from the engine and the graphics card', a
 test('a model is recommended only where it suits the memory', async () => {
   const { suits, allModels } = await load('models.mjs')
   const named = (engine, gb) => allModels().filter(item => suits(item, engine, gb * 2 ** 30)).map(item => item.id)
-  for (const [engine, gb] of [['metal', 16], ['cpu', 15.5], ['cuda', 8], ['cuda', 12], ['cuda', 15.99]]) assert.deepEqual(named(engine, gb), ['flux2-klein-4b'], `${engine} ${gb}`)
-  for (const [engine, gb] of [['metal', 8], ['metal', 24], ['cuda', 6], ['cuda', 24], ['vulkan', 0]]) assert.deepEqual(named(engine, gb), [], `${engine} ${gb}`)
+  for (const [engine, gb] of [['metal', 16], ['metal', 18], ['cpu', 15.5], ['cuda', 8], ['cuda', 12], ['cuda', 15.99]]) assert.deepEqual(named(engine, gb), ['flux2-klein-4b'], `${engine} ${gb}`)
+  for (const [engine, gb] of [['metal', 23.5], ['metal', 24], ['metal', 128], ['cuda', 20], ['cuda', 23.99]]) assert.deepEqual(named(engine, gb), ['qwen-image-2.1'], `${engine} ${gb}`)
+  for (const [engine, gb] of [['metal', 8], ['cuda', 6], ['vulkan', 0]]) assert.deepEqual(named(engine, gb), [], `${engine} ${gb}`)
 })
 
 test('several pictures download as one zip that opens', async () => {
