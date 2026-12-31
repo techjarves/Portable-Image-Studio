@@ -89,8 +89,12 @@ function fit() {
 // ── Home cards ──
 
 const small = image => image.thumb ? `/thumbs/${image.file}?800` : `/images/${image.file}`
-const newCard = make('button', { type: 'button', className: 'card new', ariaLabel: 'New picture', onclick: () => pickCard(null) })
-newCard.innerHTML = '<canvas class="soft" width="48" height="63"></canvas><canvas class="live" hidden></canvas><div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m4 17 5-5 4 4 2-2 5 4"/><circle cx="15.500" cy="8.500" r="1.200"/></svg><b class="percent" hidden></b><strong></strong><small></small></div><p hidden><span></span></p>'
+const newCard = make('button', { type: 'button', className: 'card new', ariaLabel: 'New picture', onclick: event => {
+  // The button inside the card opens the file picker. From the keyboard, Enter on the card does the same.
+  const asked = event.target.closest('.ask') || !event.detail
+  if (centreCard === null && !dragged && asked && !newCard.querySelector('.ask').hidden) $('photo-file').click(); else pickCard(null)
+} })
+newCard.innerHTML = '<canvas class="soft" width="48" height="63"></canvas><canvas class="live" hidden></canvas><div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m4 17 5-5 4 4 2-2 5 4"/><circle cx="15.500" cy="8.500" r="1.200"/></svg><b class="percent" hidden></b><strong></strong><small></small><span class="ask">Edit a photo</span></div><p hidden><span></span></p>'
 const live = newCard.querySelector('.live')
 const cards = new WeakMap()
 function cardFor(image) {
@@ -183,7 +187,10 @@ async function drawNew() {
   text.querySelector('.percent').hidden = !busy
   // While a picture is being made, tick() writes the step and the time left here.
   if (!busy) text.querySelector('strong').textContent = 'Make a new picture'
-  if (!busy) text.querySelector('small').textContent = model()?.canEdit === false ? 'Write what you want to see' : 'Write what you want to see, or drop a photo here'
+  if (!busy) text.querySelector('small').textContent = 'Write what you want to see'
+  const canAsk = !busy && !photo && !!model()?.canEdit
+  text.querySelector('.ask').hidden = !canAsk
+  newCard.ariaLabel = canAsk ? 'New picture. Edit a photo' : 'New picture'
   const making = busy && activePreview
   live.hidden = !making && !photo
   newCard.classList.toggle('over', !live.hidden)

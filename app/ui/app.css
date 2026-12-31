@@ -53,8 +53,8 @@ h1, .top b { font-size: 17px; font-weight: 700; margin-right: auto }
 .photos button:is(:hover, :focus-visible)::after { opacity: 1 }
 
 /* Home: a row of picture cards over a soft glow taken from the picture in the middle. */
-.home { --ink: #1c1820; --soft: #1c1820cc; --veil: #ffffffb0; --box: #ffffffeb; --chip: #1c182014; --dim: #fff; --dim-by: .35; position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); overflow: hidden; background: #eee; color: var(--ink); opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s }
-[data-mode="dark"] .home { --ink: #fff; --soft: #ffffffc8; --veil: #0b0a10a8; --box: #35313ef0; --chip: #ffffff1f; --dim: #000; --dim-by: .42; background: #15131a }
+.home { --ink: #1c1820; --soft: #1c1820cc; --veil: #ffffffb0; --box: #ffffffeb; --chip: #1c182014; --box-solid: #fff; --dim: #fff; --dim-by: .35; position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); overflow: hidden; background: #eee; color: var(--ink); opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s }
+[data-mode="dark"] .home { --ink: #fff; --soft: #ffffffc8; --veil: #0b0a10a8; --box: #35313ef0; --chip: #ffffff1f; --box-solid: #1c1820; --dim: #000; --dim-by: .42; background: #15131a }
 [data-page="words"][data-view="write"] .home { opacity: 1; visibility: visible; transition: opacity .3s }
 .glow { position: absolute; inset: -140px } .glow::after { content: ""; position: absolute; inset: 0; background: var(--veil) }
 .glow canvas { position: absolute; width: 100%; height: 100%; filter: blur(70px) saturate(1.25); opacity: 0; transition: opacity .7s } .glow .on { opacity: 1 }
@@ -71,6 +71,7 @@ h1, .top b { font-size: 17px; font-weight: 700; margin-right: auto }
 .new div { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; text-align: center; background: color-mix(in srgb, var(--veil) 72%, transparent) }
 .new strong { font-size: 27px; font-weight: 600; line-height: 1.25; text-wrap: balance } .new small { font-size: 16px; color: var(--soft); max-width: 25ch; text-wrap: balance }
 .new svg { width: 60px; height: 60px; padding: 17px; border-radius: 50%; background: var(--chip); margin-bottom: 10px }
+.ask { margin-top: 16px; padding: 11px 24px; border-radius: 99px; background: var(--ink); color: var(--box-solid); font-weight: 700; transition: scale .2s var(--ease) } .ask:hover { scale: 1.05 } .card:not(.on) .ask { opacity: .6 }
 .percent { font-size: 76px; font-weight: 600; line-height: 1; letter-spacing: -.03em; margin-bottom: 8px }
 .busy div { font-variant-numeric: tabular-nums } .busy strong { font-size: 20px }
 .over div { color: #fff; background: radial-gradient(closest-side, #0009, #0006 60%, #0003) } .over small { color: #fff }
