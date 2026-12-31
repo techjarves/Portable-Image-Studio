@@ -19,7 +19,7 @@ Keep the terminal window open while you use the app. Close it to stop.
 - **Edit a photo:** drop, paste or add up to three photos, then say what to change. **Edit this** starts from a picture you made.
 - **Theme, number of pictures, steps and seed** are under Settings. The theme follows your computer until you choose one.
 - **All pictures:** the All link at the top opens every picture. Type a word in the box at the bottom to find pictures made with it. Point at one to edit, save or delete it. The two buttons at the top switch between cards and a list. Tick pictures to download or delete several at once; several pictures download as one zip file.
-- **Keyboard:** Enter makes the picture, Shift + Enter starts a new line, Esc switches between the home screen and the picture, left and right arrows move through your pictures.
+- **Keyboard:** Enter makes the picture, Shift + Enter starts a new line, Esc switches between the home screen and the picture, the arrow keys move through your pictures. Back always returns to the screen you came from.
 
 ## What your computer needs
 
@@ -79,4 +79,4 @@ Pictures, photos and prompts stay on your computer. The app goes online only to 
 
 ## Credits
 
-Image engine: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (MIT). Runs on [Node.js](https://nodejs.org). Fonts: Dela Gothic One and Figtree (SIL Open Font License, see `app/ui/fonts/LICENSE.txt`). App license: see [LICENSE](LICENSE).
+Image engine: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (MIT). Runs on [Node.js](https://nodejs.org). Font: Figtree (SIL Open Font License, see `app/ui/fonts/LICENSE.txt`). App license: see [LICENSE](LICENSE).

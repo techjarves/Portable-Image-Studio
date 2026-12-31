@@ -5,11 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portable Image Studio</title>
 <link rel="icon" href="icon.svg">
-<link rel="preload" href="fonts/dela-gothic-one-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
 </head>
 <body data-view="write" data-page="words">
-<div class="stage" id="stage"><img id="picture" alt=""></div>
 
 <main class="home" id="home">
   <div class="glow" aria-hidden="true"><canvas width="48" height="32"></canvas><canvas width="48" height="32"></canvas></div>
@@ -93,18 +91,28 @@
   </section>
 </div>
 
-<div class="strip" id="strip" tabindex="-1">
-  <button type="button" class="shut" id="leave" aria-label="Back" title="Back"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
-  <button type="button" class="pull" id="pull" title="Change these words"><span id="caption"></span></button>
-  <div class="acts">
-    <button type="button" class="text" id="edit">Edit this</button>
-    <a class="text" id="save" download>Save</a>
-    <button type="button" class="text" id="remove">Delete</button>
-    <button type="button" class="go" id="again">Change words</button>
+<section class="viewer" id="viewer" tabindex="-1" aria-label="Open picture">
+  <div class="view" id="view">
+    <img id="picture" alt="">
+    <div class="about" id="about">
+      <button type="button" class="said" id="pull" title="Change these words"><span id="caption"></span><small id="facts"></small></button>
+      <div class="acts">
+        <button type="button" id="edit">Edit this</button>
+        <a id="save" download>Save</a>
+        <button type="button" id="remove">Delete</button>
+        <button type="button" class="again" id="again">Change words</button>
+      </div>
+    </div>
   </div>
-</div>
-
-<nav class="rail" id="rail" aria-label="Past pictures" hidden><button type="button" class="every" id="every"></button><div class="row" id="row"></div></nav>
+  <aside class="rail" id="rail" aria-label="Your pictures">
+    <header>
+      <button type="button" class="shut" id="leave" aria-label="Back" title="Back"><svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+      <b id="place"></b>
+      <button type="button" class="every" id="every">See all</button>
+    </header>
+    <div class="row" id="row"></div>
+  </aside>
+</section>
 <p class="toast" id="toast" role="status" hidden></p>
 <div class="drop" aria-hidden="true">Drop to edit this photo</div>
 <script type="module" src="app.js"></script>

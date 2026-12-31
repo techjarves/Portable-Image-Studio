@@ -1,14 +1,11 @@
-import { hueOf, pixels } from './look.js'
-
 const $ = id => document.getElementById(id)
 const { body } = document
 const root = document.documentElement
 const prompt = $('prompt'), deck = $('deck'), picture = $('picture')
-const FIRST = 'first.jpg'
 const SHAPES = { square: ['Square', 1024, 1024], wide: ['Wide', 1344, 768], tall: ['Tall', 768, 1344] }
 const store = JSON.parse(localStorage.getItem('draft') || '{}')
 const form = { shape: 'wide', mode: '', count: 1, steps: '', seed: '', ...store.form }
-let state = null, images = [], shown = null, photos = [], centreCard = null, sample = null, clock = 0, activePreview = null, statusText = '', offline = false, arriving = 0, awaited = 0, finished = ''
+let state = null, images = [], shown = null, photos = [], centreCard = null, clock = 0, activePreview = null, statusText = '', offline = false, arriving = 0, awaited = 0, finished = ''
 
 // A refresh starts with an empty box. Only the choices, such as shape and quality, are remembered.
 prompt.value = ''
@@ -29,20 +26,19 @@ const model = () => state?.models.find(item => item.id === state.settings.modelI
 
 // ── Picture and pages ──
 
+// The picture is as large as fits, with its words and buttons right under it.
 function layout() {
-  const { naturalWidth: w, naturalHeight: h } = picture
-  if (w) {
-    const side = 24, top = $('strip').offsetHeight + 24, bottom = images.length ? innerHeight - $('rail').getBoundingClientRect().top + 8 : 24
-    const width = innerWidth - side * 2, height = innerHeight - top - bottom
-    const scale = Math.min(width / w, height / h)
-    picture.style.transform = `translate(${side + (width - w * scale) / 2}px, ${top + (height - h * scale) / 2}px) scale(${scale})`
+  const { naturalWidth: w, naturalHeight: h } = picture, view = $('view'), about = $('about')
+  if (!w) return
+  const style = getComputedStyle(view), room = view.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  const tall = view.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - parseFloat(style.rowGap)
+  let width = room
+  // The words can take more lines under a narrow picture, which leaves the picture less height.
+  for (let pass = 0; pass < 4; pass++) {
+    about.style.width = `${Math.min(room, Math.max(width, 600))}px`
+    width = Math.min(room, Math.max(120, tall - about.offsetHeight) * w / h)
   }
-}
-
-function tint() {
-  if (!sample) return
-  // The bundled first picture keeps the plum sheet it was designed with.
-  root.style.setProperty('--hue', picture.src.endsWith(FIRST) ? 0 : hueOf(sample))
+  Object.assign(picture.style, { width: `${width}px`, height: `${width * h / w}px` })
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
@@ -57,18 +53,14 @@ async function showPicture(url) {
   picture.src = url
   await picture.decode().catch(() => {})
   if (turn !== pictureTurn) return
-  sample = pixels(picture)
-  body.classList.add('still')
-  layout(); tint()
-  void picture.offsetWidth
-  body.classList.remove('still')
+  layout()
 }
 
 // On a phone, focusing would open the keyboard over the pictures.
 const focusPrompt = () => { if (matchMedia('(hover: hover)').matches) prompt.focus({ preventScroll: true }) }
 function setView(view) {
   body.dataset.view = view
-  $('strip').inert = view !== 'picture'
+  $('viewer').inert = view !== 'picture'
   layout()
   if (view === 'write') { fit(); if (body.dataset.page === 'words') focusPrompt() }
   track()
@@ -109,7 +101,7 @@ addEventListener('popstate', event => {
   // Set before the screen changes, so a page on the way back is known to be one already visited.
   trail = next
   if (screen === screenNow()) return
-  if (screen === 'picture' && shown) { body.dataset.page = 'words'; setView('picture'); $('strip').focus({ preventScroll: true }) } else setPage(screen === 'picture' ? 'words' : screen)
+  if (screen === 'picture' && shown) { body.dataset.page = 'words'; setView('picture'); $('viewer').focus({ preventScroll: true }) } else setPage(screen === 'picture' ? 'words' : screen)
 })
 history.replaceState({ trail }, '')
 function fit() {
@@ -449,63 +441,34 @@ async function makeThumb(image) {
   image.thumb = true
 }
 
-const SPRING = 'linear(0, .36 10%, .9 24%, 1.13 37%, 1.06 52%, .985 70%, 1)'
 const dots = new WeakMap()
-let centred = null, wandered = false
+let centred = null
 function drawRail() {
   const row = $('row')
   $('rail').hidden = !images.length
-  $('every').hidden = images.length < 4
-  $('every').textContent = `All ${images.length}`
+  $('place').textContent = `${images.indexOf(shown) + 1} of ${images.length}`
   const nodes = images.map(image => {
     if (!dots.has(image)) dots.set(image, make('button', { type: 'button', title: image.prompt, ariaLabel: `Show: ${image.prompt}`, onclick: () => openImage(image) }, make('img', { loading: 'lazy', src: small(image), alt: '' })))
     const node = dots.get(image)
-    // One Tab stop for the whole row. The arrow keys move along it.
+    // One Tab stop for all of them. The arrow keys move between them.
     node.tabIndex = image === shown ? 0 : -1
     if (image === shown) node.setAttribute('aria-current', 'true'); else node.removeAttribute('aria-current')
     return node
   })
-  // Nodes already in place stay there, so the circles can grow and shrink smoothly.
   const wanted = new Set(nodes)
   for (const node of [...row.children]) if (!wanted.has(node)) node.remove()
-  const first = !row.children.length
-  nodes.forEach((node, index) => {
-    if (row.children[index] === node) return
-    row.insertBefore(node, row.children[index] || null)
-    if (calm.matches || (first && index > 14)) return
-    // The first ones arrive one after another. A new picture pushes the others aside.
-    if (first) node.animate([{ scale: 0, offset: 0 }], { duration: 600, delay: index * 45, easing: SPRING, fill: 'backwards' })
-    else node.animate([{ scale: 0, width: '0px', marginRight: '-10px', offset: 0 }], { duration: 800, easing: SPRING })
-  })
-  if (centred !== shown) { wandered = false; centre() }
+  nodes.forEach((node, index) => { if (row.children[index] !== node) row.insertBefore(node, row.children[index] || null) })
+  if (centred !== shown) centre()
   drawDeck()
 }
-// Circles shrink as they slide in behind All, and All gives a small bounce for each one.
-let shrunk = [], hiddenCount = 0
-function swallow() {
-  const row = $('row'), edge = row.scrollLeft, room = $('every').offsetWidth
-  const near = []
-  let count = 0
-  if (room && !calm.matches) for (const node of row.children) {
-    const middle = node.offsetLeft + node.offsetWidth / 2 - edge
-    if (middle > room) break
-    if (middle < room * .25) count++
-    near.push([node, Math.min(1, Math.max(.4, .4 + .6 * middle / room))])
-  }
-  for (const node of shrunk) node.style.scale = ''
-  for (const [node, scale] of near) node.style.scale = scale
-  shrunk = near.map(([node]) => node)
-  if (count !== hiddenCount && !calm.matches) $('every').animate([{ scale: 1 }, { scale: count > hiddenCount ? 1.12 : .92 }, { scale: 1 }], { duration: 260, easing: 'ease-out' })
-  hiddenCount = count
-}
-function centre(smooth = centred !== null) {
-  const row = $('row'), index = images.indexOf(shown)
+// Keeps the open picture in sight among the small ones.
+function centre() {
+  const row = $('row'), node = dots.get(shown)
   centred = shown
-  if (index < 0) return
-  // Worked out from the final sizes, because the circles are still changing size now.
-  const style = getComputedStyle(row), size = parseFloat(style.getPropertyValue('--dot')), big = parseFloat(style.getPropertyValue('--big'))
-  const middle = parseFloat(style.paddingLeft) + index * (size + parseFloat(style.columnGap)) + big / 2
-  row.scrollTo({ left: middle - row.clientWidth / 2, behavior: smooth && !calm.matches ? 'smooth' : 'instant' })
+  if (!node?.isConnected) return
+  const box = row.getBoundingClientRect(), place = node.getBoundingClientRect()
+  if (place.top < box.top || place.bottom > box.bottom) row.scrollTop += place.top - box.top - (box.height - place.height) / 2
+  if (place.left < box.left || place.right > box.right) row.scrollLeft += place.left - box.left - (box.width - place.width) / 2
 }
 
 const tiles = new WeakMap(), picked = new Set()
@@ -567,12 +530,13 @@ async function openImage(image, lift = true) {
   shown = image
   if (lift) centreCard = image
   $('caption').textContent = image.prompt || image.file
+  $('facts').textContent = [image.width && `${image.width} × ${image.height}`, image.modelName].filter(Boolean).join(', ')
   $('save').href = `/images/${image.file}`
   $('save').download = image.file
   picture.alt = image.prompt || ''
   drawRail()
   await showPicture(`/images/${image.file}`)
-  if (lift && shown === image) { body.dataset.page = 'words'; setView('picture'); $('strip').focus({ preventScroll: true }) }
+  if (lift && shown === image) { body.dataset.page = 'words'; setView('picture'); $('viewer').focus({ preventScroll: true }) }
 }
 
 function readPhoto(blob) {
@@ -655,12 +619,6 @@ for (const button of document.querySelectorAll('.layouts button')) button.onclic
 setLayout(localStorage.getItem('layout') === 'list' ? 'list' : 'cards')
 $('back').onclick = $('leave').onclick = goBack
 $('every').onclick = () => setPage('all')
-$('row').addEventListener('scroll', swallow, { passive: true })
-// The row can be too short to reach the open picture until its circle has finished growing.
-$('row').addEventListener('transitionend', event => { swallow(); if (event.propertyName === 'width' && event.target === dots.get(shown) && !wandered) centre() })
-for (const kind of ['wheel', 'touchmove']) $('row').addEventListener(kind, () => { wandered = true }, { passive: true })
-// A plain mouse wheel moves the row sideways.
-$('row').addEventListener('wheel', event => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) { event.preventDefault(); $('row').scrollLeft += event.deltaY } }, { passive: false })
 $('add-photo').onclick = () => $('photo-file').click()
 $('photo-file').onchange = guard(async event => { const files = [...event.target.files]; event.target.value = ''; await addPhotos(files) })
 $('refresh').onclick = guard(() => post('models/refresh'))
@@ -700,7 +658,7 @@ async function removeImages(list) {
   const next = images[Math.min(index, images.length - 1)]
   if (!gone.includes(shown)) drawRail()
   else if (next) await openImage(next, !fromAll)
-  else { shown = null; drawRail(); await showPicture(FIRST); if (!fromAll) setView('write') }
+  else { shown = null; drawRail(); if (!fromAll) setView('write') }
   if (fromAll) { drawAll(); $('find').focus({ preventScroll: true }) }
   const words = gone.length === 1 ? 'Picture deleted.' : `${gone.length} pictures deleted.`
   showToast(9000, failure ? `${words} The rest could not be deleted.` : words, make('button', { type: 'button', className: 'text', textContent: 'Undo', onclick: guard(async () => {
@@ -765,10 +723,15 @@ addEventListener('keydown', event => {
   if ($('sure').open) return
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && body.dataset.page === 'words' && body.dataset.view === 'write' && !state?.job) { event.preventDefault(); submit() }
   if (event.key === 'Escape' && picked.size) return $('picked-none').click()
-  if (event.key === 'Escape') { if (screenNow() !== 'words') goBack(); else if (shown && !state?.job) { setView('picture'); $('strip').focus() } }
+  if (event.key === 'Escape') { if (screenNow() !== 'words') goBack(); else if (shown && !state?.job) { setView('picture'); $('viewer').focus() } }
   // With nothing written yet, the arrow keys move the cards even while the box is focused.
   if (body.dataset.view === 'write' && body.dataset.page === 'words' && /^Arrow(Left|Right)$/.test(event.key) && (document.activeElement !== prompt || !prompt.value)) { event.preventDefault(); moveDeck(event.key === 'ArrowRight' ? 1 : -1) }
-  else if (body.dataset.view === 'picture' && /^Arrow(Left|Right)$/.test(event.key)) { const next = images[images.indexOf(shown) + (event.key === 'ArrowRight' ? 1 : -1)]; if (next) { event.preventDefault(); openImage(next) } }
+  else if (body.dataset.view === 'picture' && event.key.startsWith('Arrow')) {
+    const columns = getComputedStyle($('row')).gridTemplateColumns.split(' ').length, by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[event.key]
+    const next = images[images.indexOf(shown) + by]
+    event.preventDefault()
+    if (next) openImage(next)
+  }
 })
 let depth = 0
 const hasFiles = event => event.dataTransfer?.types.includes('Files')
@@ -784,10 +747,9 @@ function applyMode() {
   const mode = theme === 'system' ? (darkQuery.matches ? 'dark' : 'light') : theme
   if (root.dataset.mode === mode) return
   root.dataset.mode = mode
-  tint()
 }
 darkQuery.addEventListener('change', applyMode)
-addEventListener('resize', () => { body.classList.add('still'); layout(); fit(); tint(); centre(false); requestAnimationFrame(() => body.classList.remove('still')) })
+addEventListener('resize', () => { body.classList.add('still'); layout(); fit(); centre(); requestAnimationFrame(() => body.classList.remove('still')) })
 
 function connect() {
   const events = new EventSource('/api/events')
@@ -830,12 +792,11 @@ function connect() {
 }
 
 applyMode()
-await Promise.all([document.fonts.load('900 40px "Dela Gothic One"'), document.fonts.load('500 17px Figtree')])
+await document.fonts.load('500 17px Figtree')
 images = await fetch('/api/images').then(response => response.json()).catch(() => [])
 shown = images[0] || null
-if (shown) { $('caption').textContent = shown.prompt }
 fit(); drawNew(); drawRail()
 connect()
 focusPrompt()
-if (shown) await openImage(shown, false); else await showPicture(FIRST)
+if (shown) await openImage(shown, false)
 for (const image of images.slice(0, 200)) if (!image.thumb) await makeThumb(image).catch(() => {})
