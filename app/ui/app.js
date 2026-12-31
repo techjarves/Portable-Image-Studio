@@ -385,7 +385,8 @@ function drawLoaded() {
   $('loaded').hidden = offline
   $('loaded').style.setProperty('--part', part)
   $('loaded-name').textContent = item.name
-  $('loaded-part').textContent = coming ? `Loading ${percent(part)}` : ''
+  $('loaded-logo').src = logoFile(item)
+  $('loaded-part').replaceChildren(...(coming ? [make('span', { textContent: 'Loading ' }), percent(part)] : []))
   $('model').title = 'Choose a model'
   $('model').ariaLabel = `Model: ${item.name}, ${how}. Choose a model`
   $('unload').hidden = !ready || !!job
@@ -396,7 +397,8 @@ function drawLoaded() {
 
 const licence = item => item.custom ? 'Check the license that came with this file.' : make('span', {}, make('b', { textContent: item.commercial ? 'Commercial use allowed. ' : 'Non-commercial use only. ' }), make('a', { href: item.licenseUrl, target: '_blank', rel: 'noreferrer', textContent: item.license }))
 const LOGOS = { 'qwen-image-2.1': 'qwen', 'flux2-klein-4b': 'flux', 'z-image-turbo': 'alibaba' }
-const logo = item => make('span', { className: 'logo' }, make('img', { src: LOGOS[item.id] ? `logos/${LOGOS[item.id]}.svg` : 'icon.svg', alt: '' }))
+const logoFile = item => `logos/${LOGOS[item.id] || 'own'}.svg`
+const logo = item => make('span', { className: 'logo' }, make('img', { src: logoFile(item), alt: '' }))
 let modelsKey = ''
 function drawModels() {
   const { download } = state
