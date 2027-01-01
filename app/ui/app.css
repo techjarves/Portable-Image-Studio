@@ -43,7 +43,7 @@ h1, .top b { font-size: 17px; font-weight: 700; margin-right: auto }
 .photos button:is(:hover, :focus-visible)::after { opacity: 1 }
 
 /* Home: a row of picture cards over a soft glow taken from the picture in the middle. */
-.home { --ink: #1c1820; --soft: #1c1820cc; --veil: #ffffffb0; --box: #ffffffeb; --chip: #1c182014; --box-solid: #fff; --dim: #fff; --dim-by: .35; --plain: #fff; --plain-end: #dcdfe2; position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); overflow: hidden; background: #eee; color: var(--ink); opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s }
+.home { --ink: #1c1820; --soft: #1c1820cc; --veil: #ffffffb0; --box: #ffffffeb; --chip: #1c182014; --box-solid: #fff; --dim: #fff; --dim-by: .35; --plain: #fff; --plain-end: #dcdfe2; position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); overflow: clip; background: #eee; color: var(--ink); opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s }
 [data-mode="dark"] .home { --ink: #fff; --soft: #ffffffc8; --veil: #0b0a10a8; --box: #35313ef0; --chip: #ffffff1f; --box-solid: #1c1820; --dim: #000; --dim-by: .42; --plain: #3b3f47; --plain-end: #24262b; background: #15131a }
 [data-page="words"][data-view="write"] .home { opacity: 1; visibility: visible; transition: opacity .3s }
 .glow { position: absolute; inset: -140px } .glow::after { content: ""; position: absolute; inset: 0; background: var(--veil) }
