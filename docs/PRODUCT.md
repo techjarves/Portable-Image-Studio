@@ -23,7 +23,7 @@ Runs in the user's browser from a local server. An image takes from seconds to o
 
 ## Capabilities and Constraints
 - Create from text; edit from one or more source photos; live preview, progress and cancel.
-- Four models. The app recommends one that suits the computer and labels the others. The license of Qwen Image 2.1 is non-commercial, and the app says so before download.
+- Four models. The app recommends one that suits the computer. The others have no label. The license of Qwen Image 2.1 is non-commercial, and the app says so before download.
 - Past pictures keep their prompt and settings and can be reused.
 - Must work offline after setup, so fonts and icons ship with the app.
 - The chosen look is simple and sober: rounded picture cards, plain colours and one orange action. See [DESIGN.md](DESIGN.md).

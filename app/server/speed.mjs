@@ -47,8 +47,7 @@ export async function speedTest() {
   write(`Graphics   ${machine.gpuName}${specs.card ? `, ${gigabytes(specs.card)}` : specs.kind === 'card' ? ', memory not read' : ''}${nvidia ? `, driver ${nvidia.driver}` : ''}`)
   write(`Engine     ${machine.preferredEngine || 'none'} (installed: ${machine.engines.join(', ') || 'none'}), ${machine.engineVersion}`)
   write()
-  write('Labels shown in the app')
-  for (const model of all) if (!model.custom) write(`  ${model.name}: ${{ best: 'Recommended', good: 'Works well', could: 'Could work', no: 'Not a fit' }[model.fit?.level] || 'no label'}${model.installed ? '' : ' (not downloaded)'}`)
+  write(`Recommended in the app: ${all.find(model => model.fit?.level === 'best')?.name || 'none'}`)
   if (!ready.length) {
     write()
     write('No model is downloaded. Start the app, download the recommended one, then run this test again.')

@@ -469,7 +469,8 @@ const licence = item => item.custom ? 'Check the license that came with this fil
 // The download and the memory a model takes while it works are different numbers, so each has its own line.
 const facts = item => make('dl', { className: 'facts' }, ...[['Download', item.size && gigabytes(item.size)], ['Memory for a new picture', item.needs && `${item.needs.picture} GB`], ['Memory for a photo edit', item.needs && (item.needs.edit ? `${item.needs.edit} GB` : 'Not possible')]]
   .filter(([, value]) => value).map(([name, value]) => make('div', {}, make('dt', { textContent: item.custom ? 'Size' : name }), make('dd', { textContent: value }))))
-const FITS = { best: 'Recommended', good: 'Works well', could: 'Could work', no: 'Not a fit' }
+// Only the best model for this computer gets a label. What the others need is in their note.
+const best = item => item.fit?.level === 'best'
 const LOGOS = { 'qwen-image-2.1': 'qwen', 'flux2-klein-4b': 'flux', 'flux2-klein-4b-small': 'flux', 'z-image-turbo': 'alibaba' }
 const logoFile = item => `logos/${LOGOS[item.id] || 'own'}.svg`
 const logo = item => make('span', { className: 'logo' }, make('img', { src: logoFile(item), alt: '' }))
@@ -490,12 +491,12 @@ function modelCard(item) {
     button('', () => state.loaded === item.id ? askUnload() : post('settings', { modelId: item.id }))
     action.lastChild.id = 'power'
   } else button('Use this', () => useModel(item))
-  return make('article', { className: 'model panel', id: 'model-card' }, make('div', { className: 'face' }, logo(item), ...(item.fit ? [make('span', { className: `tip ${item.fit.level}`, textContent: FITS[item.fit.level] })] : [])), make('h3', { textContent: item.name }), make('p', { className: 'gist', textContent: item.summary }), facts(item), make('div', { className: 'foot' }, words, action))
+  return make('article', { className: 'model panel', id: 'model-card' }, make('div', { className: 'face' }, logo(item), ...(best(item) ? [make('span', { className: 'tip', textContent: 'Recommended' })] : [])), make('h3', { textContent: item.name }), make('p', { className: 'gist', textContent: item.summary }), facts(item), make('div', { className: 'foot' }, words, action))
 }
 function drawModels() {
   const { download, models, loaded, loading } = state
   // The list opens on a running download, or else on the recommended model, until another one is tapped.
-  const shown = [viewed, models.find(item => item.fit?.level === 'best')?.id, state.settings.modelId].map(id => models.find(item => item.id === id)).find(Boolean) || models[0]
+  const shown = [viewed, models.find(best)?.id, state.settings.modelId].map(id => models.find(item => item.id === id)).find(Boolean) || models[0]
   const key = JSON.stringify([models, state.settings.modelId, download?.modelId, download?.phase, !!download, loaded, loading?.modelId, shown?.id])
   if (key !== modelsKey) {
     modelsKey = key
@@ -504,7 +505,7 @@ function drawModels() {
     $('models').replaceChildren(...models.flatMap(item => {
       const open = item === shown, getting = download?.modelId === item.id
       const row = make('button', { type: 'button', className: 'entry', onclick: () => { viewed = item.id; drawModels() } }, logo(item),
-        make('span', { className: 'who' }, make('b', { textContent: item.name }), make('small', { id: getting ? 'got-part' : '', textContent: getting ? 'Downloading' : loading?.modelId === item.id ? 'Loading' : loaded === item.id ? 'Loaded now' : !item.installed && item.have ? 'Download paused' : item.fit ? FITS[item.fit.level] : 'Your own file' })),
+        make('span', { className: 'who' }, make('b', { textContent: item.name }), make('small', { id: getting ? 'got-part' : '', textContent: getting ? 'Downloading' : loading?.modelId === item.id ? 'Loading' : loaded === item.id ? 'Loaded now' : !item.installed && item.have ? 'Download paused' : best(item) ? 'Recommended' : item.custom ? 'Your own file' : '' })),
         make('span', { className: 'size', textContent: item.size ? gigabytes(item.size) : '' }))
       row.dataset.focus = `pick ${item.id}`
       row.setAttribute('aria-expanded', open)

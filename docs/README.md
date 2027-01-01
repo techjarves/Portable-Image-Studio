@@ -18,7 +18,7 @@ No account, no cloud, no subscription.
 
 - **It is portable.** Keep the folder on a USB drive and use it on any of the three systems. Each one downloads only the programs it needs, and they share your models and pictures.
 - **It is private.** Your words, photos and pictures stay on your computer. After the first setup and a model download, it works offline.
-- **It picks a model for you.** The app looks at your computer's memory and graphics, recommends one model and labels the others.
+- **It picks a model for you.** The app looks at your computer's memory and graphics and recommends one model.
 - **It edits photos too.** Add a photo and say what to change.
 - **It shows what is happening.** You see the picture form, how far it is and the time left.
 
@@ -94,22 +94,22 @@ Keep the terminal window open while you use the app. Close it to stop.
 
 ## Which model fits my computer?
 
-The app works this out for you. The **Models** screen shows each label, with the size, memory and license, before you download.
+The app works this out for you. The **Models** screen marks one model as **Recommended**, and shows the size, memory and license of each before you download.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="images/models-dark.webp"><img src="images/models-light.webp" alt="The Models screen with four models and facts about Qwen Image 2.1"></picture>
 
-| Computer | Qwen Image | FLUX.2 klein 4B | FLUX.2 klein Small | Z-Image |
-|---|---|---|---|---|
-| Mac, 8 GB | Not a fit | Could work | **Recommended** | Could work |
-| Mac, 16 or 18 GB | Could work | **Recommended** | Works well | Works well |
-| Mac, 24 GB or more | **Recommended** | Works well | Works well | Works well |
-| Graphics card, 4 or 6 GB | Could work | Could work | **Recommended** | Could work |
-| Graphics card, 8 or 12 GB | Could work | **Recommended** | Works well | Works well |
-| Graphics card, 16 GB or more | **Recommended** | Works well | Works well | Works well |
-| Graphics built into a PC's processor, 16 GB | Could work | **Recommended** | Works well | Could work |
-| Processor only, 16 GB (very slow) | Not a fit | **Recommended** | Could work | Could work |
+| Computer | Recommended |
+|---|---|
+| Mac, 8 GB | FLUX.2 klein Small |
+| Mac, 16 or 18 GB | FLUX.2 klein 4B |
+| Mac, 24 GB or more | Qwen Image 2.1 |
+| Graphics card, 4 or 6 GB | FLUX.2 klein Small |
+| Graphics card, 8 or 12 GB | FLUX.2 klein 4B |
+| Graphics card, 16 GB or more | Qwen Image 2.1 |
+| Graphics built into a PC's processor, 16 GB | FLUX.2 klein 4B |
+| Processor only, 16 GB (very slow) | FLUX.2 klein 4B |
 
-"Could work" means the model is larger than the memory it can use, or the computer is slow for it. Where memory is short, the app loads the model in parts for each picture, so a slow USB drive makes it slower still. The limits come from memory measured on a Mac and have not been tested on every kind of computer. If a card's memory cannot be read, the models have no labels.
+You can use the others too. A note on the model says when it is slow on your computer or needs more memory than it has. Where memory is short, the app loads the model in parts for each picture, so a slow USB drive makes it slower still. The limits come from memory measured on a Mac and have not been tested on every kind of computer. If a card's memory cannot be read, no model is recommended.
 
 The model starts loading when the app opens. Click its name at the top of the home screen to choose another one. The button beside it unloads the model to free memory.
 
@@ -131,7 +131,7 @@ Close the app, then double-click `setup\speed-test.bat` on Windows, or run `bash
 
 - **Setup stopped:** start the launcher again. Downloads continue where they stopped.
 - **Repair on macOS or Linux:** `bash mac.sh --setup` or `bash linux.sh --setup`. On Windows, delete `runtime\windows\setup.json` and start again.
-- **Not enough memory:** choose a model with a better label, or close other apps that use the graphics card.
+- **Not enough memory:** choose the recommended model, or close other apps that use the graphics card.
 - **Engine details:** `runtime/<system>/engine.log`
 
 <details>
