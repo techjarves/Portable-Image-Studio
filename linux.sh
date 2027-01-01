@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Portable Image Studio for Linux. Run: bash linux.sh
-# Use "bash linux.sh --setup" to check and repair the installed files.
+# Use "bash linux.sh --setup" to check and repair the installed files,
+# or "bash linux.sh --speed-test" to time every downloaded model.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [[ "$(uname -s)" != "Linux" ]]; then

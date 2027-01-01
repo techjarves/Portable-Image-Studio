@@ -276,6 +276,12 @@ test('graphics memory is read from each system', async () => {
   assert.equal(linuxMemory(drm), 12 * gb)
 })
 
+test('the speed report leaves out folder names', async () => {
+  const { clean } = await load('speed.mjs')
+  const text = clean('cannot open /home/sam/studio/models/a.gguf or /home/sam/b', [['/home/sam/studio', '<app>'], ['/home/sam', '<home>']])
+  assert.equal(text, 'cannot open <app>/models/a.gguf or <home>/b')
+})
+
 test('several pictures download as one zip that opens', async () => {
   const gallery = await load('gallery.mjs'), { sendZip } = await load('zip.mjs')
   const first = gallery.saveImage(Buffer.from('first picture'), { seed: 21 }), second = gallery.saveImage(Buffer.from('second'), { seed: 22 })

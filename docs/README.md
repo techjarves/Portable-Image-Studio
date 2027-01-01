@@ -87,6 +87,8 @@ One 1024 x 1024 picture with the model already loaded:
 
 The model starts loading when the app opens, about 10 seconds on that Mac, and the app shows how far it is. A picture asked for sooner waits for it. The model's name is at the top of the home screen: click it to choose another model. The button beside it unloads the model to free memory, and the next picture loads it again. The Models screen has the same button, and shows how much memory the loaded model takes. Making a picture needs some more on top of that.
 
+**Time your own computer:** close the app, then double-click `setup\speed-test.bat` on Windows, or run `bash linux.sh --speed-test` or `bash mac.sh --speed-test`. The report is saved in `data/speed-test`. To check everything else too, follow the [test checklist](TEST-CHECKLIST.md).
+
 ## Folders
 
 | Folder | Contents |

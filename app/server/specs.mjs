@@ -15,6 +15,13 @@ const only = sizes => { const all = new Set(sizes); return all.size === 1 ? [...
 
 export const nvidiaMemory = text => only(text.split(/\r?\n/).map(line => Number(line.trim())).filter(size => size > 0).map(size => size * 1048576))
 
+// What an NVIDIA card is using right now, in bytes, and its driver version.
+export async function nvidiaNow() {
+  const text = await ask(OS === 'windows' ? system32('nvidia-smi.exe') : 'nvidia-smi', ['--query-gpu=memory.used,driver_version', '--format=csv,noheader,nounits'])
+  const [used, driver] = text.split(/\r?\n/)[0].split(',').map(part => part.trim())
+  return Number(used) > 0 && driver ? { used: Number(used) * 1048576, driver } : null
+}
+
 // Graphics built into the processor share its memory. The device name is the only thing every driver gives.
 export function kindOf(engine, name) {
   if (engine === 'metal') return 'shared'

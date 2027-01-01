@@ -36,7 +36,7 @@ if not errorlevel 0 goto :setup_failed
 :launch
 if not exist "runtime\windows\node\node.exe" goto :setup_failed
 set "PIS_OS=windows"
-"runtime\windows\node\node.exe" "app\server\main.mjs"
+"runtime\windows\node\node.exe" "app\server\main.mjs" %*
 set "CODE=%ERRORLEVEL%"
 rem -1073741510 is Ctrl+C, a normal way to stop.
 if "%CODE%"=="0" goto :done

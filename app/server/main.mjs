@@ -125,10 +125,24 @@ function listen(wanted) {
 
 const openBrowser = url => { if (process.env.PIS_NO_BROWSER !== '1') openPath(url) }
 
+process.on('exit', engine.killEngineNow)
+for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(name, () => process.exit(0))
+
+const running = () => fetch(`http://127.0.0.1:${FIRST_PORT}/api/hello`, { signal: AbortSignal.timeout(1500) }).then(r => r.json()).then(other => other?.app === APP && other.folder === folderId).catch(() => false)
+
+if (process.argv.includes('--speed-test')) {
+  if (await running()) {
+    console.log('\n  Close Portable Image Studio first, then run the speed test again.\n')
+    process.exit(0)
+  }
+  const { speedTest } = await import('./speed.mjs')
+  await speedTest()
+  process.exit(0)
+}
+
 try { await listen(FIRST_PORT) } catch (error) {
   if (error.code !== 'EADDRINUSE' && error.code !== 'EACCES') throw error
-  const other = await fetch(`http://127.0.0.1:${FIRST_PORT}/api/hello`, { signal: AbortSignal.timeout(1500) }).then(r => r.json()).catch(() => null)
-  if (other?.app === APP && other.folder === folderId) {
+  if (await running()) {
     console.log('  Portable Image Studio is already running. Opening it in your browser.')
     openBrowser(`http://127.0.0.1:${FIRST_PORT}`)
     process.exit(0)
@@ -144,6 +158,3 @@ studio.preload()
 const url = `http://127.0.0.1:${port}`
 console.log(`\n  Portable Image Studio is ready: ${url}\n  Keep this window open while you use it. Close it to stop.\n`)
 openBrowser(url)
-
-process.on('exit', engine.killEngineNow)
-for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(name, () => process.exit(0))
