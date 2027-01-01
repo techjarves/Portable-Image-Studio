@@ -28,14 +28,13 @@ export function judge(model, specs) {
   return size.low <= room ? { level: 'could', whole: false, note, args: ['--params-backend', 'disk'] } : no
 }
 
-// The best model for this computer, and the list to show. The small version of a model stands in for the normal one
-// only where the normal one does not fit whole; other computers never see it.
+// Every model with its label, and the best one for this computer. Of a model and its small version, the small one
+// is recommended only where the normal one does not fit whole.
 export function advise(models, specs) {
   const fits = new Map(models.map(model => [model.id, judge(model, specs)]))
   const small = models.find(model => model.replaces), normal = small && fits.get(small.replaces)
-  const swap = !!normal && !normal.whole
-  const list = models.filter(model => swap ? model.id !== small.replaces : !model.replaces)
-  const at = level => list.filter(model => fits.get(model.id)?.level === level)
+  const passed = small && (normal?.whole ? small.id : small.replaces)
+  const at = level => models.filter(model => model.id !== passed).filter(model => fits.get(model.id)?.level === level)
   const best = at('good')[0] || at('could').find(model => model.quick) || at('could')[0] || null
-  return { list, fits, recommended: best?.id ?? null }
+  return { list: models, fits, recommended: best?.id ?? null }
 }

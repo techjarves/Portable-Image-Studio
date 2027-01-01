@@ -42,20 +42,27 @@ NVIDIA cards use CUDA, other cards use Vulkan, and Macs use Metal. Without a sup
 
 The app looks at the computer's memory and graphics, picks a model to start with, and labels each one:
 
-| Computer | Recommended | Works well | Could work | Not a fit |
+| Computer | Qwen Image | FLUX.2 klein 4B | FLUX.2 klein Small | Z-Image |
 |---|---|---|---|---|
-| Mac, 8 GB | FLUX.2 klein Small | | Z-Image | Qwen Image |
-| Mac, 16 or 18 GB | FLUX.2 klein 4B | Z-Image | Qwen Image | |
-| Mac, 24 GB or more | Qwen Image | FLUX.2 klein 4B, Z-Image | | |
-| Graphics card, 4 or 6 GB | FLUX.2 klein Small | | Qwen Image, Z-Image | |
-| Graphics card, 8 or 12 GB | FLUX.2 klein 4B | Z-Image | Qwen Image | |
-| Graphics card, 16 GB or more | Qwen Image | FLUX.2 klein 4B, Z-Image | | |
-| Graphics built into a PC's processor, 16 GB | FLUX.2 klein 4B | | Qwen Image, Z-Image | |
-| Processor only, 16 GB | FLUX.2 klein 4B, very slow | | Z-Image, very slow | Qwen Image |
+| Mac, 8 GB | Not a fit | Could work | **Recommended** | Could work |
+| Mac, 16 or 18 GB | Could work | **Recommended** | Works well | Works well |
+| Mac, 24 GB or more | **Recommended** | Works well | Works well | Works well |
+| Graphics card, 4 or 6 GB | Could work | Could work | **Recommended** | Could work |
+| Graphics card, 8 or 12 GB | Could work | **Recommended** | Works well | Works well |
+| Graphics card, 16 GB or more | **Recommended** | Works well | Works well | Works well |
+| Graphics built into a PC's processor, 16 GB | Could work | **Recommended** | Works well | Could work |
+| Processor only, 16 GB (very slow) | Not a fit | **Recommended** | Could work | Could work |
 
 "Could work" means the model is larger than the memory it can use, or the computer is slow for it. Where memory is short, the app loads the model in parts for each picture, so a slow USB drive makes it slower still. The limits come from memory measured on a Mac and have not been tested on every kind of computer. If a card's memory cannot be read, the models have no labels.
 
-FLUX.2 klein Small takes the place of FLUX.2 klein 4B only where the normal one does not fit.
+A model takes more memory while it works than its download size, and photo edits can take the most. Measured at 1024 x 1024:
+
+| Model | Download | Memory, new picture | Memory, photo edit |
+|---|---|---|---|
+| Qwen Image 2.1 | 12.3 GB | 12 GB | 15 GB |
+| FLUX.2 klein 4B | 5.4 GB | 6.1 GB | 6.1 GB |
+| FLUX.2 klein Small | 4.5 GB | 5.2 GB | 5.2 GB |
+| Z-Image Turbo | 6.7 GB | 7.1 GB | Cannot edit |
 
 FLUX.2 klein 4B and Z-Image share one 2.5 GB file, so the second of the two is a smaller download.
 
