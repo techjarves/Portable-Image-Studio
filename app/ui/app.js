@@ -85,7 +85,7 @@ function setPage(page) {
   $('where').textContent = { all: 'Library', models: 'Models', settings: 'Settings' }[page] || ''
   if (body.dataset.view !== 'write') setView('write')
   if (page === 'words') { fit(); focusPrompt() } else $('back').focus()
-  if (page === 'models') { viewed = null; drawModels() }
+  if (page === 'models') { viewed = state.download?.modelId || null; drawModels() }
   if (page === 'all') {
     // Coming back shows the same pictures at the same place.
     if (!returning) { $('find').value = ''; allTop = 0 }
@@ -494,8 +494,8 @@ function modelCard(item) {
 }
 function drawModels() {
   const { download, models, loaded } = state
-  // The list opens on the model being downloaded or used, until another one is tapped.
-  const shown = [viewed, download?.modelId, state.settings.modelId].map(id => models.find(item => item.id === id)).find(Boolean) || models[0]
+  // The list opens on a running download, or else on the recommended model, until another one is tapped.
+  const shown = [viewed, models.find(item => item.fit?.level === 'best')?.id, state.settings.modelId].map(id => models.find(item => item.id === id)).find(Boolean) || models[0]
   const key = JSON.stringify([models, state.settings.modelId, download?.modelId, download?.phase, !!download, loaded, shown?.id])
   if (key !== modelsKey) {
     modelsKey = key
