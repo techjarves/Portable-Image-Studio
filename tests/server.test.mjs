@@ -180,7 +180,7 @@ test('a chosen pictures folder is used, and earlier pictures stay in reach', asy
 })
 
 test('the server answers only its own page', async () => {
-  const child = spawn(process.execPath, [path.join(root, 'app', 'server', 'main.mjs')], { env: { ...process.env, PIS_NO_BROWSER: '1', PIS_PORT: '41977' } })
+  const child = spawn(process.execPath, [path.join(root, 'app', 'server', 'main.mjs')], { env: { ...process.env, PIS_NO_BROWSER: '1', PIS_PORT: '41977', PIS_UPDATE_URL: '' } })
   try {
     const url = await new Promise((resolve, reject) => {
       let text = ''
@@ -325,6 +325,44 @@ test('a model file put in the folder shows up by itself once it is copied, and g
   assert.equal((await lookForModels()).copying, false)
   fs.rmSync(CUSTOM, { recursive: true })
   assert.deepEqual(await names(), [])
+})
+
+test('a LoRA is offered only for the models it was made for', async () => {
+  const { LORAS, familyOf, listLoras, loraFits } = await load('loras.mjs'), { findModel } = await load('models.mjs')
+  const part = (name, width) => ({ name: `${name}.lora_A.weight`, shape: [16, width] })
+  assert.equal(familyOf([part('transformer.transformer_blocks.27.attn.to_k', 4096)]), 'qwen-image-2.1')
+  assert.equal(familyOf([part('diffusion_model.double_blocks.4.img_attn.qkv', 3072), part('diffusion_model.single_blocks.19.linear1', 3072)]), 'flux2-klein-4b')
+  assert.equal(familyOf([part('diffusion_model.double_blocks.18.img_attn.qkv', 3072)]), 'other', 'an older FLUX')
+  assert.equal(familyOf([part('transformer.transformer_blocks.40.attn.to_q', 3072)]), 'other', 'the first Qwen Image')
+  assert.equal(familyOf([part('diffusion_model.layers.3.attention.to_q', 3840)]), 'z-image')
+  assert.equal(familyOf([{ name: 'lora_unet_down_blocks_0_proj_in.lora_down.weight', shape: [16, 320] }]), 'sd')
+  assert.equal(familyOf([{ name: 'strange', shape: [1] }]), null)
+  fs.mkdirSync(LORAS, { recursive: true })
+  const head = Buffer.from(JSON.stringify({ 'diffusion_model.double_blocks.0.img_attn.qkv.lora_A.weight': { dtype: 'F16', shape: [16, 3072], data_offsets: [0, 0] } })), size = Buffer.alloc(8)
+  size.writeBigUInt64LE(BigInt(head.length))
+  fs.writeFileSync(path.join(LORAS, 'paint.safetensors'), Buffer.concat([size, head]))
+  fs.writeFileSync(path.join(LORAS, 'damaged.safetensors'), 'not a LoRA')
+  for (const name of fs.readdirSync(LORAS)) fs.utimesSync(path.join(LORAS, name), new Date(1e12), new Date(1e12))
+  const [damaged, paint] = listLoras(), fits = (lora, id) => loraFits(lora, findModel(id))
+  assert.equal(paint.name, 'paint')
+  assert.deepEqual(['flux2-klein-4b', 'flux2-klein-4b-small', 'qwen-image-2.1', 'z-image-turbo'].map(id => fits(paint, id)), [true, true, false, false])
+  assert.equal(fits(damaged, 'flux2-klein-4b'), false)
+  fs.rmSync(LORAS, { recursive: true })
+})
+
+test('only a newer version is announced, and no internet is no problem', async () => {
+  const { findUpdate, isNewer, version } = await load('update.mjs')
+  assert.deepEqual([isNewer('1.10', '1.9'), isNewer('2.0', '1.9.9'), isNewer('1.1', '1.1.0'), isNewer('1.0', '1.1')], [true, true, false, false])
+  let answer = ''
+  const site = http.createServer((req, res) => res.end(answer))
+  await new Promise(resolve => site.listen(0, '127.0.0.1', resolve))
+  const url = `http://127.0.0.1:${site.address().port}`
+  answer = JSON.stringify({ version: '99.0', news: 'Something new.' })
+  assert.deepEqual(await findUpdate(url), { version: '99.0', news: 'Something new.' })
+  for (answer of [JSON.stringify({ version }), JSON.stringify({ version: '<b>99</b>' }), 'Not found']) assert.equal(await findUpdate(url), null)
+  await new Promise(resolve => { site.closeAllConnections(); site.close(resolve) })
+  assert.equal(await findUpdate(url), null)
+  assert.equal(await findUpdate(''), null)
 })
 
 test('the speed report leaves out folder names', async () => {

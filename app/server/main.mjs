@@ -6,8 +6,10 @@ import { ROOT, RUNTIME, driveProblem, readJson } from './paths.mjs'
 import * as engine from './engine.mjs'
 import * as gallery from './gallery.mjs'
 import * as machine from './machine.mjs'
+import { LORAS } from './loras.mjs'
 import { CUSTOM } from './models.mjs'
 import * as studio from './studio.mjs'
+import { watchForUpdate } from './update.mjs'
 import { FIRST_PORT, allowed, json, listen, openBrowser, openPath, protect, readBody, sendFile, sendPage, startEvents } from './web.mjs'
 import { sendZip } from './zip.mjs'
 
@@ -29,6 +31,7 @@ const handover = setupPage && Math.abs(Date.now() - setupPage.time) < 60000 ? se
 let pageCame
 const pageBack = new Promise(resolve => { pageCame = resolve })
 
+const showFolder = dir => { fs.mkdirSync(dir, { recursive: true }); openPath(dir) }
 const routes = {
   'GET /api/setup': async (req, res) => { pageCame(true); await ready; startEvents(res).end('event: app\ndata: {}\n\n') },
   'GET /api/hello': (req, res) => json(res, 200, { app: APP, folder: folderId }),
@@ -51,7 +54,8 @@ const routes = {
   'POST /api/pictures/choose': () => studio.choosePicturesFolder(),
   'POST /api/pictures/reset': () => studio.resetPicturesFolder(),
   'POST /api/models/look': async (req, res) => json(res, 200, await studio.lookForModels()),
-  'POST /api/models/open-folder': () => { fs.mkdirSync(CUSTOM, { recursive: true }); openPath(CUSTOM) },
+  'POST /api/models/open-folder': () => showFolder(CUSTOM),
+  'POST /api/loras/open-folder': () => showFolder(LORAS),
 }
 
 let started
@@ -117,6 +121,7 @@ await studio.refreshModels()
 studio.addSamples()
 started()
 studio.preload()
+watchForUpdate(studio.tellUpdate)
 
 const url = `http://127.0.0.1:${port}`
 console.log(`\n  Portable Image Studio is ready: ${url}\n  Keep this window open while you use it. Close it to stop.\n`)

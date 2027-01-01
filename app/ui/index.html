@@ -15,6 +15,7 @@
     <h1><img src="icon.svg" alt=""><span>Portable Image Studio</span></h1>
     <button type="button" id="see-all">Library</button>
     <button type="button" id="more">Settings</button>
+    <button type="button" id="new-version" hidden>New version</button>
     <div class="loaded" id="loaded" hidden>
       <button type="button" id="model"><i><img id="loaded-logo" alt=""></i><span id="loaded-name"></span></button>
       <span class="slot" id="loaded-part" aria-hidden="true"></span>
@@ -33,6 +34,7 @@
       <button type="button" class="plus" id="add-photo" aria-label="Add a photo" title="Add a photo"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       <button type="button" class="chip" id="shape"></button>
       <button type="button" class="chip" id="quality"></button>
+      <button type="button" class="chip" id="lora" aria-haspopup="dialog" hidden><span></span></button>
       <p class="status" id="status"></p>
       <p class="hidden" id="spoken" role="status"></p>
       <button class="go" id="go">Make it</button>
@@ -45,6 +47,15 @@
       <h2 id="sure-title"></h2>
       <p id="sure-text"></p>
       <div><button class="chip" id="sure-no" value=""></button><button class="go" id="sure-yes" value="yes"></button></div>
+    </form>
+  </dialog>
+  <dialog class="sure loras" id="loras" aria-labelledby="loras-title" aria-describedby="loras-text">
+    <form method="dialog">
+      <h2 id="loras-title">LoRA</h2>
+      <p id="loras-text">Gives your picture a style or character. Some need a special word in your description, so check the page you got it from.</p>
+      <fieldset id="lora-list" aria-labelledby="loras-title"></fieldset>
+      <label class="strength" id="lora-strength"><span>Strength <b id="lora-amount"></b></span><input type="range" id="lora-range" min="0.1" max="1.5" step="0.1"></label>
+      <div><button class="go">Done</button></div>
     </form>
   </dialog>
 </main>
@@ -66,6 +77,10 @@
       <p><b>Add your own model</b><br>Put a Stable Diffusion 1.5 file, such as <code>dreamshaper_8.safetensors</code>, in the <code>models/custom</code> folder. It then shows up here by itself.</p>
       <button type="button" class="line" id="open-models">Open folder</button>
     </div>
+    <div class="note own">
+      <p><b>Add a LoRA</b><br>A LoRA is a small file that gives a model a new style or character. Put its <code>.safetensors</code> file in the <code>models/loras</code> folder, then choose it under your description.</p>
+      <button type="button" class="line" id="open-loras">Open folder</button>
+    </div>
   </section>
 
   <section class="page" data-name="settings" aria-labelledby="settings-title">
@@ -84,7 +99,7 @@
         <p id="folder"></p>
         <div class="two"><button type="button" class="line" id="open-folder">Open the folder</button><button type="button" class="line" id="change-folder">Change folder</button><button type="button" class="text" id="reset-folder" hidden>Use the outputs folder again</button></div>
       </div>
-      <div class="panel wide"><div><h3>This computer</h3><p id="computer"></p></div><button type="button" class="line" id="tune">Find the fastest settings</button></div>
+      <div class="panel wide"><div><h3>This computer</h3><p id="computer"></p><p id="version"></p></div><button type="button" class="line" id="tune">Find the fastest settings</button></div>
     </div>
   </section>
 

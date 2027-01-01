@@ -4,7 +4,7 @@ const root = document.documentElement
 const prompt = $('prompt'), deck = $('deck'), picture = $('picture')
 const SHAPES = { square: ['Square', 1024, 1024], wide: ['Wide', 1344, 768], tall: ['Tall', 768, 1344] }
 const store = JSON.parse(localStorage.getItem('draft') || '{}')
-const form = { shape: 'wide', mode: '', count: 1, steps: '', seed: '', ...store.form }
+const form = { shape: 'wide', mode: '', count: 1, steps: '', seed: '', lora: '', strength: 1, ...store.form }
 let state = null, images = [], shown = null, photos = [], centreCard = null, clock = 0, activePreview = null, statusText = '', offline = false, arriving = 0, awaited = 0, finished = ''
 
 // A refresh starts with an empty box. Only the choices, such as shape and quality, are remembered.
@@ -338,16 +338,42 @@ function drawControls() {
   $('shape').prepend(make('i', { className: form.shape }))
   $('quality').hidden = current.modes.length < 2
   chip('quality', 'Quality', current.modes.map(mode => [mode.id, mode.name]), form.mode, value => { form.mode = value })
+  drawLora()
   choices('theme', [['system', 'Same as computer'], ['light', 'Light'], ['dark', 'Dark']], state.settings.theme, guard(theme => post('settings', { theme })))
   choices('count', [1, 2, 4].map(n => [n, String(n)]), form.count, value => { form.count = value; saveDraft(); drawControls() })
   $('edit').hidden = !current.canEdit
   $('all').classList.toggle('noedit', !current.canEdit)
   $('add-photo').hidden = !current.canEdit || photos.length >= current.maxPhotos
   $('computer').textContent = [state.computer.name, { cuda: 'NVIDIA CUDA', vulkan: 'Vulkan', metal: 'Apple Metal', cpu: 'processor only' }[state.computer.engine]].filter(Boolean).join(', ')
-  drawFolder()
+  drawFolder(); drawVersion()
   $('tune').disabled = !!state.job
   $('tune').textContent = state.job?.kind === 'tune' ? `Testing, ${percent(state.job.part)}` : 'Find the fastest settings'
   drawGo(); drawNew()
+}
+
+// The chosen LoRA, if its file is still there and it suits the model. It stays chosen for when its own model comes back.
+const fitsModel = lora => lora.fits[model().id] !== false
+const usedLora = () => state.loras.find(lora => lora.file === form.lora && fitsModel(lora))
+function drawLora() {
+  const used = usedLora(), { loras } = state
+  $('lora').hidden = !loras.length
+  $('lora').firstElementChild.textContent = used ? used.name : 'LoRA'
+  $('lora').classList.toggle('on', !!used)
+  $('lora').ariaLabel = `LoRA: ${used ? used.name : 'none'}. Choose a LoRA`
+  if (!$('loras').open) return
+  const pick = (file, name, note, usable = true) => make('label', {}, make('input', { type: 'radio', name: 'lora', value: file, checked: usable && file === (used?.file || ''), disabled: !usable, onchange: () => { form.lora = file; saveDraft(); drawLora() } }), make('span', {}, make('b', { textContent: name }), ...(note ? [make('small', { textContent: note })] : [])))
+  const focus = document.activeElement?.name === 'lora'
+  // The ones that suit the model come first.
+  const sorted = [...loras].sort((a, b) => fitsModel(b) - fitsModel(a))
+  $('lora-list').replaceChildren(pick('', 'None'), ...sorted.map(lora => pick(lora.file, lora.name, !fitsModel(lora) ? `Not made for ${model().name}` : lora.fits[model().id] === null ? 'May not suit this model' : '', fitsModel(lora))))
+  if (focus) $('lora-list').querySelector(':checked')?.focus()
+  $('lora-strength').hidden = !used
+  $('lora-range').value = form.strength; $('lora-amount').textContent = `${Math.round(form.strength * 100)}%`
+}
+
+function drawVersion() {
+  $('new-version').hidden = !state.update
+  $('version').textContent = `Version ${state.version}${state.update ? `. Version ${state.update.version} is available.` : ''}`
 }
 
 function drawFolder() {
@@ -708,7 +734,7 @@ async function openImage(image, lift = true) {
   shown = image
   if (lift) centreCard = image
   $('caption').textContent = image.prompt || image.file
-  $('facts').textContent = [image.width && `${image.width} × ${image.height}`, image.modelName].filter(Boolean).join(', ')
+  $('facts').textContent = [image.width && `${image.width} × ${image.height}`, image.modelName, image.lora?.name].filter(Boolean).join(', ')
   $('save').href = `/images/${image.file}`
   $('save').download = image.file
   picture.alt = image.prompt || ''
@@ -767,7 +793,7 @@ const submit = guard(async event => {
   awaited = form.count; finished = ''
   centreCard = null
   drawDeck()
-  await post('generate', { modelId: model().id, prompt: prompt.value, mode: form.mode, count: form.count, steps: form.steps, seed: form.seed, ...sizeFor(), photos: photos.map(photo => photo.url) })
+  await post('generate', { modelId: model().id, prompt: prompt.value, mode: form.mode, count: form.count, steps: form.steps, seed: form.seed, ...sizeFor(), photos: photos.map(photo => photo.url), lora: usedLora() ? { file: form.lora, strength: form.strength } : null })
 })
 
 // ── Events ──
@@ -809,27 +835,32 @@ $('tune').onclick = guard(async () => { await post('tune', { modelId: model().id
 // Settings has no place for a notice, so these problems are shown as a message.
 const say = action => async () => { try { await action() } catch (error) { showToast(7000, error.message) } }
 $('open-folder').onclick = say(() => post('open-pictures'))
-$('open-models').onclick = say(async () => { await post('models/open-folder'); wentToFolder = true; cameBack = false })
-// While the Models screen is open, a model file put in the folder shows up by itself and opens.
-// Coming back from the folder gets one answer, also when there is nothing new.
-let own = null, looking = false, wentToFolder = false, cameBack = false
-async function lookForModels() {
-  if (!state || looking || document.hidden || body.dataset.page !== 'models') return
+const openFolder = route => say(async () => { await post(`${route}/open-folder`); wentTo = route; cameBack = false })
+$('open-models').onclick = openFolder('models')
+$('open-loras').onclick = openFolder('loras')
+$('lora').onclick = () => { $('loras').showModal(); drawLora() }
+$('loras').onclick = event => { if (event.target === $('loras')) $('loras').close() }
+$('lora-range').oninput = () => { form.strength = Number($('lora-range').value); $('lora-amount').textContent = `${Math.round(form.strength * 100)}%`; saveDraft() }
+$('new-version').onclick = () => ask(`Version ${state.update.version} is available`, `${state.update.news} To update: download the ZIP from GitHub, close this app, then copy the new files over this folder and choose Replace. Your models, pictures and settings stay.`.trim(), 'Not now', 'Open GitHub', () => { open('https://github.com/techjarves/Portable-Image-Studio', '_blank', 'noreferrer') })
+// While the Models screen is open, a model or LoRA file put in its folder shows up by itself. Other screens look when the person comes back to the app.
+// Coming back from a folder gets one answer, also when there is nothing new.
+let own = null, looking = false, wentTo = '', cameBack = false
+async function lookForFiles() {
+  if (!state || looking || document.hidden) return
   looking = true
-  own ||= state.models.filter(item => item.custom).map(item => item.id)
+  own ||= new Set([...state.models.filter(item => item.custom).map(item => item.id), ...state.loras.map(item => item.file)])
   try {
-    const answering = cameBack, { own: now, copying } = await post('models/look'), found = now.filter(item => !own.includes(item.id))
-    own = now.map(item => item.id)
-    if (found.length) {
-      viewed = found[0].id
-      drawModels()
-      showToast(7000, found.length === 1 ? `${found[0].name} was added.` : `${found.length} models were added.`)
-    } else if (answering) showToast(7000, copying ? 'A model is still being copied. It shows up here when it is done.' : 'No new model found.')
-    if (found.length || answering) wentToFolder = cameBack = false
+    const answering = cameBack && wentTo, now = await post('models/look'), isNew = item => !own.has(item.id)
+    const models = now.own.filter(isNew), loras = now.loras.filter(isNew), found = [...models, ...loras]
+    own = new Set([...now.own, ...now.loras].map(item => item.id))
+    if (models.length) { viewed = models[0].id; drawModels() }
+    if (found.length) showToast(7000, found.length > 1 ? `${found.length} files were added.` : models.length ? `${found[0].name} was added.` : `${found[0].name} was added. Choose it under your description.`)
+    else if (answering) showToast(7000, now.copying ? 'A file is still being copied. It shows up here when it is done.' : `No new ${wentTo === 'loras' ? 'LoRA' : 'model'} found.`)
+    if (found.length || answering) { wentTo = ''; cameBack = false }
   } catch { /* The next look tries again. */ } finally { looking = false }
 }
-setInterval(lookForModels, 2000)
-addEventListener('focus', () => { cameBack = wentToFolder; lookForModels() })
+setInterval(() => { if (body.dataset.page === 'models') lookForFiles() }, 2000)
+addEventListener('focus', () => { cameBack = !!wentTo; lookForFiles() })
 async function useFolder(route) {
   const before = state.pictures.chosen
   await post(`pictures/${route}`)

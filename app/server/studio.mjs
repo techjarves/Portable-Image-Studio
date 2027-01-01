@@ -7,8 +7,10 @@ import * as engine from './engine.mjs'
 import * as gallery from './gallery.mjs'
 import { chooseFolder } from './picker.mjs'
 import { allModels, copyingModel, findModel, publicModel } from './models.mjs'
+import { copyingLora, listLoras, loraFits } from './loras.mjs'
 import { advise } from './fit.mjs'
 import { readSpecs } from './specs.mjs'
+import { version } from './update.mjs'
 import { cancelDownload, downloadState, startDownload } from './downloads.mjs'
 
 const settingsFile = path.join(DATA, 'settings.json')
@@ -18,6 +20,8 @@ const queue = []
 let active = null
 let notice = null
 let models = []
+let loras = []
+let update = null
 let specs = null
 let advice = { list: [], fits: new Map(), recommended: null }
 // Set when the person unloads the model: it then stays out of memory until they load one or ask for a picture.
@@ -45,13 +49,16 @@ export async function refreshModels() {
   specs ||= await readSpecs(machine.preferredEngine, machine.gpuName)
   models = allModels().map(publicModel)
   advice = advise(allModels(), specs)
+  loras = readLoras()
 }
+// Every LoRA with the models it fits: true, false, or null when only trying can tell.
+const readLoras = () => listLoras().map(({ family, ...lora }) => ({ ...lora, fits: Object.fromEntries(allModels().map(model => [model.id, loraFits({ family }, model)])) }))
 const ownModels = list => list.filter(model => model.custom)
 // The Models screen asks this while it is open, so a file put in or taken out shows up by itself.
 export async function lookForModels() {
   const key = list => JSON.stringify(ownModels(list).map(({ id, size }) => [id, size]))
-  if (key(allModels().map(publicModel)) !== key(models)) { await refreshModels(); changed() }
-  return { own: ownModels(models).map(({ id, name }) => ({ id, name })), copying: copyingModel() }
+  if (key(allModels().map(publicModel)) !== key(models) || JSON.stringify(readLoras()) !== JSON.stringify(loras)) { await refreshModels(); changed() }
+  return { own: ownModels(models).map(({ id, name }) => ({ id, name })), loras: loras.map(({ file, name }) => ({ id: file, name })), copying: copyingModel() || copyingLora() }
 }
 engine.fitWith(model => advice.fits.get(model.id)?.args || [])
 
@@ -81,12 +88,13 @@ const shown = () => advice.list.map(({ id }) => {
 })
 
 export const snapshot = () => ({
-  settings: { ...settings, modelId: chosenId() }, models: shown(), notice, pictures: describeFolder(), now: Date.now(),
+  version, update, settings: { ...settings, modelId: chosenId() }, models: shown(), loras, notice, pictures: describeFolder(), now: Date.now(),
   computer: { name: machine.gpuName, engine: engine.activeEngine || machine.preferredEngine || null },
   loaded: engine.loadedModel(), memory: engine.loadedMemory(), job: current(), queue: queue.map(describe),
   loading: active?.kind === 'load' ? { modelId: active.model.id, part: active.part ?? 0 } : null, download: downloadState(),
 })
 
+export const tellUpdate = found => { update = found; changed() }
 const send = (type, data) => { for (const listener of listeners) listener(type, data) }
 const changed = () => send('state', snapshot())
 
@@ -181,11 +189,19 @@ export function requestPictures(input) {
   if (photos.length > (model.maxPhotos || 0)) fail(`${model.name} can use up to ${model.maxPhotos} photos.`)
   if (!photos.every(photo => /^data:image\/(png|jpeg);base64,/.test(photo))) fail('Use PNG or JPEG photos.')
   const mode = model.modes.find(item => item.id === input.mode) || model.modes.find(item => item.id === model.defaultMode)
+  let lora = null
+  if (input.lora) {
+    const found = listLoras().find(item => item.file === input.lora.file) || fail('That LoRA is no longer in the models/loras folder.')
+    if (loraFits(found, model) === false) fail(`${found.name} was not made for ${model.name}. Choose another LoRA or model.`)
+    const strength = Number(input.lora.strength ?? 1)
+    if (!(strength >= 0.1 && strength <= 2)) fail('Choose a LoRA strength from 0.1 to 2.')
+    lora = { file: found.file, name: found.name, strength }
+  }
   if (queue.length >= 20) fail('The queue is full.', 429)
   dropOtherLoad(model)
   enqueue({
     kind: 'picture', model, count: whole(input.count, 1, 8, 1),
-    request: { prompt, photos, mode: mode.id, width: size('width'), height: size('height'), steps: whole(input.steps, 1, 60, mode.steps), seed: whole(input.seed, 0, 2147483647, null) },
+    request: { prompt, photos, mode: mode.id, width: size('width'), height: size('height'), steps: whole(input.steps, 1, 60, mode.steps), seed: whole(input.seed, 0, 2147483647, null), ...(lora && { lora }) },
   })
 }
 
@@ -242,7 +258,7 @@ async function makePicture(job, signal) {
   if (signal.aborted) return
   const { photos, ...details } = job.request
   const seed = details.seed === null ? crypto.randomInt(2147483647) : (details.seed + job.index) % 2147483648
-  const key = [engine.activeEngine, job.model.id, details.mode, details.steps, details.width, details.height, photos.length].join('|')
+  const key = [engine.activeEngine, job.model.id, details.mode, details.steps, details.width, details.height, photos.length, ...(details.lora ? ['lora'] : [])].join('|')
   Object.assign(job, { startedAt: Date.now(), expectedMs: machine.expectedMs(key), stage: 'preparing', step: null, steps: details.steps, preview: null, part: null })
   const prior = job.expectedMs
   let firstStep = 0
@@ -262,6 +278,7 @@ async function makePicture(job, signal) {
     changed()
   })
   machine.recordTiming(key, ms)
+  if (details.lora && engine.loraWasSkipped()) notice = { kind: 'hint', message: `Your picture is ready, but ${details.lora.name} does not fully fit ${job.model.name}, so it may have changed little or nothing.` }
   keepPicture(png, { ...details, seed, photoCount: photos.length, modelId: job.model.id, modelName: job.model.name, ms })
 }
 

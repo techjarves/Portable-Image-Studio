@@ -99,6 +99,7 @@ async function launch(id, model, args, signal, onLoad = () => {}) {
   const meter = loadMeter(onLoad)
   const keep = data => {
     log.write(data)
+    if (/skip incompatible LoRA|unused LoRA/i.test(data)) skippedLora = true
     if (loadedId === null) { meter(String(data)); told += data }
     tail = [...tail, ...String(data).split(/[\r\n]+/)].filter(Boolean).slice(-80)
   }
@@ -168,6 +169,17 @@ export async function ensureModel(model, signal, onLoad) {
   throw failure
 }
 
+// The engine leaves out the parts of a LoRA that do not fit the model, and only its output says so.
+let skippedLora = false
+export const loraWasSkipped = () => skippedLora
+
+// The engine's own spelling of each LoRA's place, which may use the other kind of slash on Windows.
+async function loraPaths(wanted) {
+  if (!wanted.length) return []
+  const list = (await (await call('/sdcpp/v1/capabilities')).json().catch(() => ({}))).loras || []
+  return wanted.map(({ place, strength }) => ({ path: list.find(item => item.path.replaceAll('\\', '/') === place)?.path || place, multiplier: strength }))
+}
+
 // One picture. onProgress receives { stage, step, steps, elapsed, preview }.
 export async function generate(model, request, signal, onProgress = () => {}) {
   const mode = model.modes.find(item => item.id === request.mode) || model.modes[0]
@@ -178,9 +190,10 @@ export async function generate(model, request, signal, onProgress = () => {}) {
       sample_steps: request.steps || mode.steps, guidance: { txt_cfg: request.cfg ?? mode.cfg },
       ...(model.sampler && { sample_method: model.sampler }), ...(model.scheduler && { scheduler: model.scheduler }),
     },
-    lora: mode.lora ? [{ path: mode.lora, multiplier: 1 }] : [],
+    lora: await loraPaths([...(mode.lora ? [{ place: `${model.id}/${mode.lora}`, strength: 1 }] : []), ...(request.lora ? [{ place: `loras/${request.lora.file}`, strength: request.lora.strength }] : [])]),
     preview: request.preview === false ? 'none' : 'proj', preview_interval: 1, output_format: 'png', output_compression: 90,
   }
+  skippedLora = false
   const submitted = await call('/sdcpp/v1/img_gen', { method: 'POST', body: JSON.stringify(body) })
   const accepted = await submitted.json().catch(() => ({}))
   if (!submitted.ok) throw Object.assign(new Error(accepted.message || accepted.error?.message || accepted.error || 'The engine refused these settings.'), { code: 'settings' })

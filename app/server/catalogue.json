@@ -2,6 +2,7 @@
   "models": [
     {
       "id": "qwen-image-2.1",
+      "family": "qwen-image-2.1",
       "name": "Qwen Image 2.1",
       "memory": { "run": 12, "most": 15, "low": 7.5 },
       "summary": "Uncensored version. Best for realistic pictures, readable lettering and photo edits.",
@@ -80,6 +81,7 @@
     },
     {
       "id": "flux2-klein-4b",
+      "family": "flux2-klein-4b",
       "name": "FLUX.2 klein 4B",
       "memory": { "run": 6.1, "most": 6.1, "low": 4.6 },
       "quick": true,
@@ -128,6 +130,7 @@
     },
     {
       "id": "flux2-klein-4b-small",
+      "family": "flux2-klein-4b",
       "name": "FLUX.2 klein Small",
       "memory": { "run": 5.25, "most": 5.25, "low": 3.9 },
       "quick": true,
@@ -177,6 +180,7 @@
     },
     {
       "id": "z-image-turbo",
+      "family": "z-image",
       "name": "Z-Image Turbo",
       "memory": { "run": 7.1, "most": 7.1, "low": 4.9 },
       "summary": "Photographic pictures from text only.",

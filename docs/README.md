@@ -54,7 +54,8 @@ The first picture after starting takes longer: 152 seconds with Qwen and 63 with
 - **Qwen Image 2.1** uses the Qwen Research License, which does not allow commercial use. The files are a community version ([chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized)) with reduced content filtering. You are responsible for what you make with it.
 - Qwen also has a **Fine** quality with 8 steps instead of 4. It took 58 seconds in an earlier test on the same Mac.
 - FLUX.2 klein 4B and Z-Image share one 2.5 GB file, so the second of the two is a smaller download.
-- You can add your own all-in-one Stable Diffusion 1.5 model: put its `.safetensors`, `.gguf` or `.ckpt` file in `models/custom`, for example `models/custom/dreamshaper_8.safetensors`. LoRA files and models split into several files do not work there.
+- You can add your own all-in-one Stable Diffusion 1.5 model: put its `.safetensors`, `.gguf` or `.ckpt` file in `models/custom`, for example `models/custom/dreamshaper_8.safetensors`. Models split into several files do not work there.
+- **LoRA files** give a model a new style or character. Put the `.safetensors` file in `models/loras`, then choose it with the **LoRA** button under your description. The app offers a LoRA only for the models it was made for.
 
 </details>
 
@@ -127,6 +128,10 @@ NVIDIA cards use CUDA, other cards use Vulkan, and Macs use Metal. Without a sup
 
 Close the app, then double-click `setup\speed-test.bat` on Windows, or run `bash linux.sh --speed-test` or `bash mac.sh --speed-test`. The report is saved in `data/speed-test`. To check everything else too, follow the [test checklist](TEST-CHECKLIST.md).
 
+## Update
+
+When there is a newer version, **New version** shows at the top of the app. Download the ZIP again, close the app, then copy the new files over your folder and choose **Replace**. Your models, pictures and settings stay, because the ZIP does not contain those folders.
+
 ## If something goes wrong
 
 - **Setup stopped:** press **Try again** on the page, or start the launcher again. Downloads continue where they stopped.
@@ -148,7 +153,7 @@ Close the app, then double-click `setup\speed-test.bat` on Windows, or run `bash
 
 ## Privacy
 
-Pictures, photos and prompts stay on your computer. The app goes online only to download programs and models, and only its own page can use its local server.
+Pictures, photos and prompts stay on your computer. The app goes online only to download programs and models, and to look once a day for a newer version in this repository. That check sends nothing about you or your pictures. Only the app's own page can use its local server.
 
 ## Credits
 

@@ -11,7 +11,7 @@ export const DATA = path.join(ROOT, 'data')
 export const UI = path.join(ROOT, 'app', 'ui')
 export const SAMPLES = path.join(ROOT, 'app', 'samples')
 
-for (const dir of [MODELS, path.join(MODELS, 'custom'), OUTPUTS, DATA]) fs.mkdirSync(dir, { recursive: true })
+for (const dir of [MODELS, path.join(MODELS, 'custom'), path.join(MODELS, 'loras'), OUTPUTS, DATA]) fs.mkdirSync(dir, { recursive: true })
 
 export function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return fallback }

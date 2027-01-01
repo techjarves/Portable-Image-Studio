@@ -13,13 +13,25 @@ export function missingFiles(model) {
 }
 
 export const CUSTOM = path.join(MODELS, 'custom')
-// A file that changed a moment ago is probably still being copied.
-const settled = file => { try { const stat = fs.statSync(file); return stat.isFile() && Math.abs(Date.now() - stat.mtimeMs) > 3000 } catch { return false } }
-const ownFiles = () => { try { return fs.readdirSync(CUSTOM).filter(name => /\.(safetensors|gguf|ckpt)$/i.test(name) && !name.startsWith('._')) } catch { return [] } }
-export const copyingModel = () => ownFiles().some(name => { const file = path.join(CUSTOM, name); return sizeOf(file) >= 0 && fs.statSync(file).isFile() && !settled(file) })
+// Files people put in a folder themselves. One that changed a moment ago is probably still being copied.
+export function looseFiles(dir, type) {
+  const ready = []
+  let copying = false, names = []
+  try { names = fs.readdirSync(dir) } catch { /* no folder yet */ }
+  for (const name of names) {
+    if (!type.test(name) || name.startsWith('._')) continue
+    let stat
+    try { stat = fs.statSync(path.join(dir, name)) } catch { continue }
+    if (!stat.isFile()) continue
+    if (Math.abs(Date.now() - stat.mtimeMs) > 3000) ready.push(name); else copying = true
+  }
+  return { ready, copying }
+}
+const ownFiles = () => looseFiles(CUSTOM, /\.(safetensors|gguf|ckpt)$/i)
+export const copyingModel = () => ownFiles().copying
 // Single-file checkpoints the user dropped into models/custom.
 function customModels() {
-  return ownFiles().filter(name => settled(path.join(CUSTOM, name))).map(name => ({
+  return ownFiles().ready.map(name => ({
     id: `custom:${name}`,
     name: name.replace(/\.[^.]+$/, ''),
     summary: 'Your own model file.',
@@ -39,8 +51,9 @@ export const findModel = id => allModels().find(model => model.id === id)
 export const isInstalled = model => model.custom ? fs.existsSync(model.checkpoint) : missingFiles(model).length === 0
 
 export function engineArgs(model) {
-  if (model.custom) return ['--model', model.checkpoint]
-  const args = ['--lora-model-dir', path.join(MODELS, model.id)]
+  // All of the models folder, because a model's own LoRA and the ones people add are in different places.
+  const args = ['--lora-model-dir', MODELS]
+  if (model.custom) return [...args, '--model', model.checkpoint]
   for (const file of fileList(model)) if (file.flag) args.push(file.flag, file.path)
   return [...args, ...(model.engineArgs || [])]
 }
