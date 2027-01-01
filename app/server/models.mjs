@@ -14,6 +14,10 @@ export function missingFiles(model) {
 }
 
 export const CUSTOM = path.join(MODELS, 'custom')
+// A finished file from the app itself is complete, so it does not have to wait like one being copied in.
+// This is remembered here, because Linux cannot always change a file's date on a Windows or USB drive.
+const finished = new Map()
+export const markDone = file => { try { finished.set(path.resolve(file), fs.statSync(file).mtimeMs) } catch { /* it is gone already */ } }
 // Files people put in a folder themselves. One that changed a moment ago is probably still being copied.
 export function looseFiles(dir, type) {
   const ready = []
@@ -24,7 +28,7 @@ export function looseFiles(dir, type) {
     let stat
     try { stat = fs.statSync(path.join(dir, name)) } catch { continue }
     if (!stat.isFile()) continue
-    if (Math.abs(Date.now() - stat.mtimeMs) > 3000) ready.push(name); else copying = true
+    if (Math.abs(Date.now() - stat.mtimeMs) > 3000 || finished.get(path.join(dir, name)) === stat.mtimeMs) ready.push(name); else copying = true
   }
   return { ready, copying }
 }

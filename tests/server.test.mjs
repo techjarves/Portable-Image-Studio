@@ -328,7 +328,7 @@ test('a model file put in the folder shows up by itself once it is copied, and g
 })
 
 test('a LoRA is offered only for the models it was made for', async () => {
-  const { LORAS, listLoras, loraFits } = await load('loras.mjs'), { familyOf } = await load('modelfile.mjs'), { findModel } = await load('models.mjs')
+  const { LORAS, listLoras, loraFits } = await load('loras.mjs'), { familyOf } = await load('modelfile.mjs'), { findModel, markDone } = await load('models.mjs')
   const part = (name, width) => ({ name: `${name}.lora_A.weight`, shape: [16, width] })
   assert.equal(familyOf([part('transformer.transformer_blocks.27.attn.to_k', 4096)]), 'qwen-image-2.1')
   assert.equal(familyOf([part('diffusion_model.double_blocks.4.img_attn.qkv', 3072), part('diffusion_model.single_blocks.19.linear1', 3072)]), 'flux2-klein-4b')
@@ -342,6 +342,12 @@ test('a LoRA is offered only for the models it was made for', async () => {
   size.writeBigUInt64LE(BigInt(head.length))
   fs.writeFileSync(path.join(LORAS, 'paint.safetensors'), Buffer.concat([size, head]))
   fs.writeFileSync(path.join(LORAS, 'damaged.safetensors'), 'not a LoRA')
+  // A file that just changed has to wait, unless the app itself finished it. Its date is not touched: some drives refuse that.
+  assert.deepEqual(listLoras(), [])
+  const { mtimeMs } = fs.statSync(path.join(LORAS, 'paint.safetensors'))
+  markDone(path.join(LORAS, 'paint.safetensors'))
+  assert.deepEqual(listLoras().map(lora => lora.name), ['paint'])
+  assert.equal(fs.statSync(path.join(LORAS, 'paint.safetensors')).mtimeMs, mtimeMs)
   for (const name of fs.readdirSync(LORAS)) fs.utimesSync(path.join(LORAS, name), new Date(1e12), new Date(1e12))
   const [damaged, paint] = listLoras(), fits = (lora, id) => loraFits(lora, findModel(id))
   assert.equal(paint.name, 'paint')

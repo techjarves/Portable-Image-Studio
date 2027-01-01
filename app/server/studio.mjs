@@ -8,7 +8,7 @@ import * as machine from './machine.mjs'
 import * as engine from './engine.mjs'
 import * as gallery from './gallery.mjs'
 import { chooseFile, chooseFolder } from './picker.mjs'
-import { CUSTOM, allModels, copyingModel, findModel, linked, publicModel } from './models.mjs'
+import { CUSTOM, allModels, copyingModel, findModel, linked, markDone, publicModel } from './models.mjs'
 import { KINDS, inspectFile } from './modelfile.mjs'
 import { checkLink } from './links.mjs'
 import { LORAS, copyingLora, listLoras, loraFits } from './loras.mjs'
@@ -52,9 +52,6 @@ function saveLinked(files) {
   try { writeJson(settingsFile, settings) } catch (error) { settings.linked = before; throw error }
   useLinked()
 }
-
-// A finished file from the app itself is complete, so it does not have to wait like one being copied in.
-const markDone = file => { const before = new Date(Date.now() - 60000); try { fs.utimesSync(file, before, before) } catch { /* it shows a moment later */ } }
 
 const describe = job => ({
   id: job.id, kind: job.kind, prompt: job.request?.prompt, width: job.request?.width, height: job.request?.height,
