@@ -142,6 +142,8 @@ function Get-WebError {
 }
 
 # Any answer from the server, even an error page, means there is a connection.
+# Redirects are not followed: a download server can have one address that does not answer, and Windows
+# needs about 21 seconds to move on to the next one. Receive-File waits long enough for that.
 function Test-Online {
     param([string]$Url)
     foreach ($try in 1, 2) {
@@ -149,6 +151,7 @@ function Test-Online {
         try {
             $req = New-Request $Url 10000
             $req.Method = 'HEAD'
+            $req.AllowAutoRedirect = $false
             $resp = $req.GetResponse()
             return $true
         } catch {
@@ -186,6 +189,7 @@ function Receive-File {
     try {
         $req = New-Request $Url 60000
         if ($have -gt 0) { $req.AddRange($have) }
+        Write-Progress-Line "$Label  Connecting..."
         try {
             $resp = $req.GetResponse()
         } catch {
