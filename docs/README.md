@@ -71,9 +71,7 @@ Keep the terminal window open while you use the app. Close it to stop.
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="images/picture-dark.webp"><img src="images/picture-light.webp" alt="An open picture with its words, buttons and the other pictures beside it"></picture><br><b>Open a picture</b> to edit it, save it or change its words.</td>
 <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="images/library-dark.webp"><img src="images/library-light.webp" alt="The Library with a grid of pictures and a search box"></picture><br><b>The Library</b> keeps every picture. Find one by its words.</td>
 </tr>
-<tr>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="images/models-dark.webp"><img src="images/models-light.webp" alt="The Models screen with four models and facts about Qwen Image 2.1"></picture><br><b>Models</b> shows the size, memory and license before you download.</td>
-<td width="50%" valign="top">
+</table>
 
 **Good to know**
 
@@ -83,13 +81,11 @@ Keep the terminal window open while you use the app. Close it to stop.
 - The light or dark theme follows your computer until you choose one.
 - **Enter** makes the picture, **Shift + Enter** starts a new line, **Esc** switches between home and the picture, and the arrow keys move through your pictures.
 
-</td>
-</tr>
-</table>
-
 ## Which model fits my computer?
 
-The app works this out for you and shows these labels:
+The app works this out for you. The **Models** screen shows each label, with the size, memory and license, before you download.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/models-dark.webp"><img src="images/models-light.webp" alt="The Models screen with four models and facts about Qwen Image 2.1"></picture>
 
 | Computer | Qwen Image | FLUX.2 klein 4B | FLUX.2 klein Small | Z-Image |
 |---|---|---|---|---|
