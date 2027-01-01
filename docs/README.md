@@ -4,8 +4,9 @@
 
 # Portable Image Studio
 
-**Make and edit pictures on your own computer, straight from a USB drive.**<br>
-One folder for Windows, Linux and macOS. No account, no cloud, no subscription.
+**Make and edit pictures on your own computer.**<br>
+One folder for Windows, Linux and macOS. It can even run from a USB drive.<br>
+No account, no cloud, no subscription.
 
 [Start](#start) &nbsp;·&nbsp; [Compare the models](#four-models-same-words) &nbsp;·&nbsp; [Which one fits my computer?](#which-model-fits-my-computer) &nbsp;·&nbsp; [Help](#if-something-goes-wrong)
 
