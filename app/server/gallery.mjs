@@ -29,6 +29,10 @@ export function savedFiles(names) {
 export const thumbPath = name => VALID.test(name) ? path.join(THUMBS, `${name}.webp`) : null
 const sidecar = file => file.replace(/\.png$/, '.json')
 
+// Names use the clock of the computer that made the picture, and two computers can be set to different time zones.
+// The saved time is the same everywhere. The name only counts when there is none.
+const madeAt = image => Date.parse(image.created) || Date.parse(image.file.replace(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d).*$/, '$1-$2-$3T$4:$5:$6')) || 0
+
 export function listImages() {
   const found = new Map()
   for (const dir of folders()) {
@@ -38,6 +42,7 @@ export function listImages() {
   }
   return [...found.keys()].sort().reverse()
     .map(name => ({ prompt: '', ...readJson(sidecar(path.join(found.get(name), name)), {}), file: name, thumb: fs.existsSync(thumbPath(name)) }))
+    .sort((a, b) => madeAt(b) - madeAt(a))
 }
 
 export function saveImage(buffer, details) {

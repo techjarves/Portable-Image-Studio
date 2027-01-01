@@ -133,6 +133,20 @@ test('pictures can be saved, deleted and restored, and nothing else can be reach
   assert.throws(() => gallery.deleteImage('../../windows.bat'))
 })
 
+test('pictures made in another time zone are in the right order', async () => {
+  const gallery = await load('gallery.mjs'), outputs = path.join(root, 'outputs')
+  const names = ['20300101-180000-1.png', '20300101-123100-2.png', '20300101-123200-3.png']
+  const created = ['2030-01-01T12:30:00.000Z', '2030-01-01T12:31:00.000Z', null]
+  names.forEach((name, n) => {
+    fs.writeFileSync(path.join(outputs, name), 'x')
+    if (created[n]) fs.writeFileSync(path.join(outputs, name.replace('.png', '.json')), JSON.stringify({ created: created[n] }))
+  })
+  const order = gallery.listImages().map(image => image.file).filter(name => names.includes(name))
+  for (const name of names) for (const file of [name, name.replace('.png', '.json')]) fs.rmSync(path.join(outputs, file), { force: true })
+  assert.ok(order.indexOf(names[1]) < order.indexOf(names[0]))
+  assert.equal(order.length, 3)
+})
+
 test('a chosen pictures folder is used, and earlier pictures stay in reach', async () => {
   const gallery = await load('gallery.mjs')
   const outputs = path.join(root, 'outputs'), chosen = path.join(root, 'my pictures'), away = path.join(root, 'unplugged')
