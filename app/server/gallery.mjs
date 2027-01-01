@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { DATA, OUTPUTS, readJson, writeJson, writeWhole } from './paths.mjs'
+import { DATA, OUTPUTS, SAMPLES, readJson, writeJson, writeWhole } from './paths.mjs'
 
 const THUMBS = path.join(DATA, 'thumbs')
 const VALID = /^[0-9]{8}-[0-9]{6}-[0-9]+(-[0-9]+)?\.png$/
@@ -56,6 +56,14 @@ export function saveImage(buffer, details) {
   const dir = saveFolder()
   try { write(dir) } catch (error) { if (dir === OUTPUTS) throw error; write(OUTPUTS) }
   return { ...saved, file: name }
+}
+
+// A new copy of the app starts with a few pictures. They are copied, so they can be edited and deleted like any other.
+export function addSamples() {
+  if (listImages().length || folders().some(dir => usable(deletedIn(dir)))) return
+  let names = []
+  try { names = fs.readdirSync(SAMPLES).filter(name => VALID.test(name)) } catch { return }
+  for (const name of names) for (const file of [sidecar(name), name]) writeWhole(path.join(OUTPUTS, file), fs.readFileSync(path.join(SAMPLES, file)))
 }
 
 // The page draws small copies, because the server has no image tools of its own.

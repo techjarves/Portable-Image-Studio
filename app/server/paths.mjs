@@ -9,6 +9,7 @@ export const MODELS = path.join(ROOT, 'models')
 export const OUTPUTS = path.join(ROOT, 'outputs')
 export const DATA = path.join(ROOT, 'data')
 export const UI = path.join(ROOT, 'app', 'ui')
+export const SAMPLES = path.join(ROOT, 'app', 'samples')
 
 for (const dir of [MODELS, path.join(MODELS, 'custom'), OUTPUTS, DATA]) fs.mkdirSync(dir, { recursive: true })
 

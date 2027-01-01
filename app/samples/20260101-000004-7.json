@@ -1,0 +1,12 @@
+{
+  "prompt": "A giant whale swimming through the clouds above a small harbor town at night, stars, storybook illustration",
+  "mode": "fast",
+  "width": 768,
+  "height": 1024,
+  "steps": 4,
+  "seed": 7,
+  "photoCount": 0,
+  "modelId": "flux2-klein-4b",
+  "modelName": "FLUX.2 klein 4B",
+  "created": "2026-01-01T00:00:04.000Z"
+}

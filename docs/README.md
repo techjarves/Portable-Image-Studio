@@ -75,6 +75,7 @@ Keep the terminal window open while you use the app. Close it to stop.
 
 **Good to know**
 
+- A new copy starts with six sample pictures. Open one to see or change its words, or delete it like any other.
 - Drop, paste or add up to three photos to edit.
 - **Edit this** starts from a picture you made.
 - Tick pictures in the Library to download or delete several at once.
@@ -141,6 +142,6 @@ Pictures, photos and prompts stay on your computer. The app goes online only to 
 
 ## Credits
 
-Image engine: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (MIT). Runs on [Node.js](https://nodejs.org). Font: Figtree (SIL Open Font License, see `app/ui/fonts/LICENSE.txt`). Model logos: [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT, see `app/ui/logos/LICENSE.txt`); they are trademarks of their owners. App license: see [LICENSE](LICENSE).
+Image engine: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (MIT). Runs on [Node.js](https://nodejs.org). Font: Figtree (SIL Open Font License, see `app/ui/fonts/LICENSE.txt`). Model logos: [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT, see `app/ui/logos/LICENSE.txt`); they are trademarks of their owners. The sample pictures in `app/samples` were made with FLUX.2 klein 4B in this app. App license: see [LICENSE](LICENSE).
 
 A [Tech Jarves](https://github.com/techjarves) project.

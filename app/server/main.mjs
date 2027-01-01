@@ -152,6 +152,7 @@ try { await listen(FIRST_PORT) } catch (error) {
 
 machine.identify(engine.detectDevice())
 await studio.refreshModels()
+studio.addSamples()
 started()
 studio.preload()
 

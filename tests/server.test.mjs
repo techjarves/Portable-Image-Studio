@@ -1,6 +1,6 @@
 // Runs the server modules from a temporary copy, against a local download server that misbehaves on purpose.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
@@ -186,6 +186,26 @@ test('the server answers only its own page', async () => {
     assert.equal((await (await fetch(url + '/api/state')).json()).loaded, null)
     assert.equal(await status('/..%2fserver%2fmain.mjs'), 404)
   } finally { child.kill() }
+})
+
+test('a new copy starts with the sample pictures, and only once', () => {
+  const fresh = path.join(root, 'fresh copy'), pictures = () => { try { return fs.readdirSync(path.join(fresh, 'outputs')).filter(name => name.endsWith('.png')) } catch { return [] } }
+  fs.cpSync(path.join(source, '..', 'server'), path.join(fresh, 'app', 'server'), { recursive: true })
+  fs.cpSync(path.join(source, '..', 'samples'), path.join(fresh, 'app', 'samples'), { recursive: true })
+  const start = () => execFileSync(process.execPath, ['--input-type=module', '-e', `
+    const load = name => import(${JSON.stringify(pathToFileURL(path.join(fresh, 'app', 'server') + path.sep).href)} + name)
+    ;(await load('studio.mjs')).addSamples()
+    console.log(JSON.stringify((await load('gallery.mjs')).listImages()))`], { encoding: 'utf8' })
+  const shown = JSON.parse(start())
+  assert.equal(shown.length, 6)
+  assert.ok(shown.every(item => item.prompt && item.modelName && item.width))
+  // Deleted samples do not come back.
+  for (const name of pictures()) fs.rmSync(path.join(fresh, 'outputs', name))
+  assert.equal(JSON.parse(start()).length, 0)
+  // Someone who already has pictures gets none.
+  fs.rmSync(path.join(fresh, 'data', 'settings.json'))
+  fs.writeFileSync(path.join(fresh, 'outputs', '20270101-120000-1.png'), 'mine')
+  assert.equal(JSON.parse(start()).length, 1)
 })
 
 test('the first-time tips stay away once they are seen', async () => {

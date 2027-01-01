@@ -103,6 +103,13 @@ export function updateSettings(patch) {
   changed()
 }
 
+// Only once, so the samples stay away after they are deleted.
+export function addSamples() {
+  if (settings.samplesAdded) return
+  settings.samplesAdded = true
+  try { gallery.addSamples(); writeJson(settingsFile, settings) } catch (error) { console.error(driveProblem(error) || error) }
+}
+
 // Without a folder, new pictures go back to `outputs`.
 function setPicturesFolder(dir) {
   const old = pictures(), folder = !dir || path.resolve(dir) === OUTPUTS ? null : inApp(dir) || path.resolve(dir)
