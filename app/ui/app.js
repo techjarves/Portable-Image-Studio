@@ -85,6 +85,7 @@ function setPage(page) {
   $('where').textContent = { all: 'Library', models: 'Models', settings: 'Settings' }[page] || ''
   if (body.dataset.view !== 'write') setView('write')
   if (page === 'words') { fit(); focusPrompt() } else $('back').focus()
+  if (page === 'models') { viewed = null; drawModels() }
   if (page === 'all') {
     // Coming back shows the same pictures at the same place.
     if (!returning) { $('find').value = ''; allTop = 0 }
@@ -466,41 +467,53 @@ function useModel(item) {
 }
 const licence = item => item.custom ? 'Check the license that came with this file.' : make('span', {}, make('b', { textContent: item.commercial ? 'Commercial use allowed. ' : 'Non-commercial use only. ' }), make('a', { href: item.licenseUrl, target: '_blank', rel: 'noreferrer', textContent: item.license }))
 // The download and the memory a model takes while it works are different numbers, so each has its own line.
-const facts = item => make('dl', { className: 'facts' }, ...[['Download', item.size && gigabytes(item.size)], ['New picture', item.needs && `${item.needs.picture} GB memory`], ['Photo edit', item.needs && (item.needs.edit ? `${item.needs.edit} GB memory` : 'Not possible')]]
+const facts = item => make('dl', { className: 'facts' }, ...[['Download', item.size && gigabytes(item.size)], ['Memory for a new picture', item.needs && `${item.needs.picture} GB`], ['Memory for a photo edit', item.needs && (item.needs.edit ? `${item.needs.edit} GB` : 'Not possible')]]
   .filter(([, value]) => value).map(([name, value]) => make('div', {}, make('dt', { textContent: item.custom ? 'Size' : name }), make('dd', { textContent: value }))))
 const FITS = { best: 'Recommended', good: 'Works well', could: 'Could work', no: 'Not a fit' }
 const LOGOS = { 'qwen-image-2.1': 'qwen', 'flux2-klein-4b': 'flux', 'flux2-klein-4b-small': 'flux', 'z-image-turbo': 'alibaba' }
 const logoFile = item => `logos/${LOGOS[item.id] || 'own'}.svg`
 const logo = item => make('span', { className: 'logo' }, make('img', { src: logoFile(item), alt: '' }))
-let modelsKey = ''
+let modelsKey = '', viewed = null
+// The card about one model: what it is good at, what it takes, and the one thing to do with it.
+function modelCard(item) {
+  const { download } = state, action = make('div', { className: 'do' }), words = make('div', { className: 'words' }, make('p', { className: 'rule' }, licence(item)), ...(item.fit?.note ? [make('p', { className: 'rule', textContent: item.fit.note })] : []))
+  const button = (label, run, style = 'go') => { const node = make('button', { type: 'button', className: style, textContent: label, onclick: guard(run) }); node.dataset.focus = item.id; action.append(node) }
+  if (download?.modelId === item.id) {
+    button('Pause download', () => post('download/cancel'), 'line')
+    action.append(make('progress', { id: 'bar', max: 1 }), make('div', { className: 'pace' }, make('b', { id: 'done' }), make('span', { id: 'speed' })), make('small', { id: 'amount' }))
+  } else if (!item.installed) {
+    // A paused download says how far it got and goes on from there.
+    if (item.have) words.append(make('small', { className: 'got', textContent: `Paused at ${percent(item.have / item.toDownload)}, ${amount(item.have)} of ${gigabytes(item.toDownload)}` }))
+    button(getLabel(item, 'Download now'), async () => { await post('settings', { modelId: item.id }); await post('download', { modelId: item.id }) })
+  } else if (item.id === state.settings.modelId) {
+    words.append(make('small', { id: 'memory' }))
+    button('', () => state.loaded === item.id ? askUnload() : post('settings', { modelId: item.id }))
+    action.lastChild.id = 'power'
+  } else button('Use this', () => useModel(item))
+  return make('article', { className: 'model panel', id: 'model-card' }, make('div', { className: 'face' }, logo(item), ...(item.fit ? [make('span', { className: `tip ${item.fit.level}`, textContent: FITS[item.fit.level] })] : [])), make('h3', { textContent: item.name }), make('p', { className: 'gist', textContent: item.summary }), facts(item), make('div', { className: 'foot' }, words, action))
+}
 function drawModels() {
-  const { download } = state
-  const key = JSON.stringify([state.models, state.settings.modelId, download?.modelId, download?.phase, !!download])
+  const { download, models, loaded } = state
+  // The list opens on the model being downloaded or used, until another one is tapped.
+  const shown = [viewed, download?.modelId, state.settings.modelId].map(id => models.find(item => item.id === id)).find(Boolean) || models[0]
+  const key = JSON.stringify([models, state.settings.modelId, download?.modelId, download?.phase, !!download, loaded, shown?.id])
   if (key !== modelsKey) {
     modelsKey = key
     const focus = document.activeElement?.dataset?.focus
-    $('models').replaceChildren(...state.models.map(item => {
-      const using = item.id === state.settings.modelId
-      const action = make('div', { className: 'do' }), words = make('div', { className: 'words' }, make('p', { className: 'rule' }, licence(item)), ...(item.fit?.note ? [make('p', { className: 'rule', textContent: item.fit.note })] : []))
-      const button = (label, run, style = 'line') => { const node = make('button', { type: 'button', className: style, textContent: label, onclick: guard(run) }); node.dataset.focus = `${item.id}`; action.append(node) }
-      if (download?.modelId === item.id) {
-        button('Pause download', () => post('download/cancel'))
-        action.append(make('progress', { id: 'bar', max: 1 }), make('div', { className: 'pace' }, make('b', { id: 'done' }), make('span', { id: 'speed' })), make('small', { id: 'amount' }))
-      } else if (!item.installed) {
-        // A paused download says how far it got and goes on from there.
-        if (item.have) words.append(make('small', { className: 'got', textContent: `Paused at ${percent(item.have / item.toDownload)}, ${amount(item.have)} of ${gigabytes(item.toDownload)}` }))
-        button(getLabel(item, 'Download now'), async () => { await post('settings', { modelId: item.id }); await post('download', { modelId: item.id }) }, using ? 'go' : 'line')
-      }
-      else if (using) {
-        words.append(make('small', { id: 'memory' }))
-        button('', () => state.loaded === item.id ? askUnload() : post('settings', { modelId: item.id }))
-        action.lastChild.id = 'power'
-      }
-      else button('Use this', () => useModel(item))
-      return make('article', { className: 'model panel' }, make('div', { className: 'face' }, logo(item), make('h3', { textContent: item.name }), ...(item.fit ? [make('span', { className: `tip ${item.fit.level}`, textContent: FITS[item.fit.level] })] : [])), make('p', { className: 'gist', textContent: item.summary }), facts(item), make('div', { className: 'foot' }, words, action))
+    $('models').style.setProperty('--count', models.length)
+    $('models').replaceChildren(...models.flatMap(item => {
+      const open = item === shown, getting = download?.modelId === item.id
+      const row = make('button', { type: 'button', className: 'entry', onclick: () => { viewed = item.id; drawModels() } }, logo(item),
+        make('span', { className: 'who' }, make('b', { textContent: item.name }), make('small', { id: getting ? 'got-part' : '', textContent: getting ? 'Downloading' : loaded === item.id ? 'Loaded now' : !item.installed && item.have ? 'Download paused' : item.fit ? FITS[item.fit.level] : 'Your own file' })),
+        make('span', { className: 'size', textContent: item.size ? gigabytes(item.size) : '' }))
+      row.dataset.focus = `pick ${item.id}`
+      row.setAttribute('aria-expanded', open)
+      if (open) row.setAttribute('aria-controls', 'model-card')
+      return open ? [row, modelCard(item)] : [row]
     }))
     if (focus) [...document.querySelectorAll('[data-focus]')].find(node => node.dataset.focus === focus)?.focus()
   }
+  if (download && $('got-part')) $('got-part').textContent = `Downloading ${percent(download.done / download.total)}`
   drawPower()
   if (download && $('bar')) {
     $('bar').value = download.done / download.total
