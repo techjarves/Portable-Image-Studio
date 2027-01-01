@@ -495,14 +495,18 @@ function modelCard(item) {
 }
 function drawModels() {
   const { download, models, loaded, loading } = state
-  // The list opens on a running download, or else on the recommended model, until another one is tapped.
-  const shown = [viewed, models.find(best)?.id, state.settings.modelId].map(id => models.find(item => item.id === id)).find(Boolean) || models[0]
-  const key = JSON.stringify([models, state.settings.modelId, download?.modelId, download?.phase, !!download, loaded, loading?.modelId, shown?.id])
+  const named = id => models.find(item => item.id === id), chosen = named(state.settings.modelId), none = !models.some(item => item.installed)
+  // Before the first download only one model is shown: the one being downloaded, or else the recommended one.
+  const only = none && models.some(best)
+  // After that the list opens on the model in use, until another one is tapped.
+  const shown = (only ? named(download?.modelId) : named(viewed) || (chosen?.installed ? chosen : !none && models.find(item => item.installed))) || models.find(best) || chosen || models[0]
+  const key = JSON.stringify([models, state.settings.modelId, download?.modelId, download?.phase, !!download, loaded, loading?.modelId, shown?.id, only])
   if (key !== modelsKey) {
     modelsKey = key
     const focus = document.activeElement?.dataset?.focus
     $('models').style.setProperty('--count', models.length)
-    $('models').replaceChildren(...models.flatMap(item => {
+    $('models').classList.toggle('one', only)
+    $('models').replaceChildren(...only ? [modelCard(shown)] : models.flatMap(item => {
       const open = item === shown, getting = download?.modelId === item.id
       const row = make('button', { type: 'button', className: 'entry', onclick: () => { viewed = item.id; drawModels() } }, logo(item),
         make('span', { className: 'who' }, make('b', { textContent: item.name }), make('small', { id: getting ? 'got-part' : '', textContent: getting ? 'Downloading' : loading?.modelId === item.id ? 'Loading' : loaded === item.id ? 'Loaded now' : !item.installed && item.have ? 'Download paused' : best(item) ? 'Recommended' : item.custom ? 'Your own file' : '' })),
