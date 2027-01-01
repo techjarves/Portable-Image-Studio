@@ -254,7 +254,7 @@ have_space() {
 
 # download <name in versions.json> <file> <label>
 download() {
-  local url sha size file="$2" label="$3" part="$2.part" try code bad=0
+  local url sha size file="$2" label="$3" part="$2.part" try=1 code before bad=0
   url="$(versions_get "$1.url")"
   sha="$(versions_get "$1.sha256")"
   size="$(versions_get "$1.size")"
@@ -268,10 +268,13 @@ download() {
     return 1
   fi
   if [[ -n "$size" ]]; then label="$label ($((size / 1000000)) MB)"; fi
+  # Setup stopped after this download and before it was unpacked, so check the file instead of getting it again.
+  if [[ -f "$file" ]]; then mv -f "$file" "$part"; fi
   if [[ -s "$part" ]]; then say "Continuing download: $label"; else say "Downloading $label"; fi
 
-  for try in 1 2 3 4 5; do
+  while [[ $try -le 5 ]]; do
     code=0
+    before="$(file_size "$part")"
     if [[ -z "$size" || "$(file_size "$part")" -lt "$size" ]]; then
       if command -v curl >/dev/null 2>&1; then
         curl -fL -# -C - --connect-timeout 20 --speed-limit 1000 --speed-time 60 -o "$part" "$url" || code=$?
@@ -304,16 +307,23 @@ download() {
           fi
           ;;
         22) [[ -n "$size" ]] || rm -f "$part" ;;
-        33 | 36) rm -f "$part" ;; # the server cannot continue this file; start over
+        33 | 36) # the server cannot continue this file; start over, but only once
+          rm -f "$part"
+          bad=$((bad + 1))
+          if [[ $bad -ge 2 ]]; then break; fi
+          ;;
         23) warn "Cannot write to this drive. Check the free space."; return 1 ;;
       esac
     elif [[ $code -eq 8 && -z "$size" ]]; then
       rm -f "$part"
     fi
+    # A weak connection that still moves forward may try as often as it needs.
+    if [[ "$(file_size "$part")" -gt $((before + 1000000)) ]]; then try=1; fi
     if [[ $try -lt 5 ]]; then
       say "The download stopped. Trying again ($((try + 1)) of 5)."
       sleep $((try * 2))
     fi
+    try=$((try + 1))
   done
   warn "The download failed. Run this again later to continue."
   return 1
