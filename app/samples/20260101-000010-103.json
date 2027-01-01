@@ -1,0 +1,12 @@
+{
+  "prompt": "a tiny red sports car driving across the surface of a sliced watermelon, macro photography",
+  "mode": "fast",
+  "width": 1024,
+  "height": 1024,
+  "steps": 4,
+  "seed": 103,
+  "photoCount": 0,
+  "modelId": "qwen-image-2.1",
+  "modelName": "Qwen Image 2.1",
+  "created": "2026-01-01T00:00:10.000Z"
+}

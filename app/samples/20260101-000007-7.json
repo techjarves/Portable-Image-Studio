@@ -1,0 +1,12 @@
+{
+  "prompt": "Close-up portrait of an elderly fisherman with a grey beard and a knitted hat, soft window light, realistic photo",
+  "mode": "fast",
+  "width": 1024,
+  "height": 1024,
+  "steps": 4,
+  "seed": 7,
+  "photoCount": 0,
+  "modelId": "qwen-image-2.1",
+  "modelName": "Qwen Image 2.1",
+  "created": "2026-01-01T00:00:07.000Z"
+}

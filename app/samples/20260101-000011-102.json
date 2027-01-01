@@ -1,0 +1,12 @@
+{
+  "prompt": "close-up portrait of a woman wearing a hat made of fresh tropical flowers, hard sunlight, saturated yellow wall",
+  "mode": "fast",
+  "width": 768,
+  "height": 1024,
+  "steps": 4,
+  "seed": 102,
+  "photoCount": 0,
+  "modelId": "qwen-image-2.1",
+  "modelName": "Qwen Image 2.1",
+  "created": "2026-01-01T00:00:11.000Z"
+}

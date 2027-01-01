@@ -197,7 +197,7 @@ test('a new copy starts with the sample pictures, and only once', () => {
     ;(await load('studio.mjs')).addSamples()
     console.log(JSON.stringify((await load('gallery.mjs')).listImages()))`], { encoding: 'utf8' })
   const shown = JSON.parse(start())
-  assert.equal(shown.length, 6)
+  assert.equal(shown.length, 11)
   assert.ok(shown.every(item => item.prompt && item.modelName && item.width))
   // Deleted samples do not come back.
   for (const name of pictures()) fs.rmSync(path.join(fresh, 'outputs', name))

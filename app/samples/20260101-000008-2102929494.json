@@ -1,0 +1,12 @@
+{
+  "prompt": "A cat sitting on a beach at sunset, warm light, realistic photo",
+  "mode": "fine",
+  "width": 768,
+  "height": 1344,
+  "steps": 8,
+  "seed": 2102929494,
+  "photoCount": 0,
+  "modelId": "qwen-image-2.1",
+  "modelName": "Qwen Image 2.1",
+  "created": "2026-01-01T00:00:08.000Z"
+}
