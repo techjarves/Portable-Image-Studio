@@ -1,46 +1,95 @@
+<div align="center">
+
+<img src="../app/ui/icon.svg" width="88" alt="">
+
 # Portable Image Studio
 
-Create and edit images on your own computer. One folder works on Windows, Linux and macOS, with no account and no cloud.
+**Make and edit pictures on your own computer.**<br>
+One folder for Windows, Linux and macOS. No account, no cloud, no subscription.
+
+[Start](#start) &nbsp;·&nbsp; [Compare the models](#four-models-same-words) &nbsp;·&nbsp; [Which one fits my computer?](#which-model-fits-my-computer) &nbsp;·&nbsp; [Help](#if-something-goes-wrong)
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/home-dark.webp"><img src="images/home-light.webp" alt="The home screen: a row of picture cards, with an astronaut in a pink sunset in the middle and a box to describe a new picture below"></picture>
+
+</div>
+
+## Why use it
+
+- **It is portable.** Keep the folder on a USB drive and use it on any of the three systems. Each one downloads only the programs it needs, and they share your models and pictures.
+- **It is private.** Your words, photos and pictures stay on your computer. After the first setup and a model download, it works offline.
+- **It picks a model for you.** The app looks at your computer's memory and graphics, recommends one model and labels the others.
+- **It edits photos too.** Add a photo and say what to change.
+- **It shows what is happening.** You see the picture form, how far it is and the time left.
+
+## Four models, same words
+
+Every model got the same words and the same seed, and had one try at each. Nothing was touched up.
+
+![The same three pictures and one photo edit made by Qwen Image 2.1, FLUX.2 klein 4B, FLUX.2 klein Small and Z-Image Turbo](images/models-compared.webp)
+
+All four wrote the sign correctly. None of them got the cactus count right: the words ask for three, and each picture shows two in full. Small lettering is harder: in a separate poster test, Qwen and Z-Image wrote every word correctly, and FLUX.2 klein Small misspelled two.
+
+| Model | New picture | Photo edit | Download | Memory: new / edit | License |
+|---|---|---|---|---|---|
+| **Qwen Image 2.1** | 36 s | 60 s | 12.3 GB | 12 / 15 GB | **Non-commercial use only** |
+| **FLUX.2 klein 4B** | 17 s | 37 s | 5.4 GB | 6.1 / 6.1 GB | Apache 2.0 |
+| **FLUX.2 klein Small** | 17 s | 37 s | 4.5 GB | 5.2 / 5.2 GB | Apache 2.0 |
+| **Z-Image Turbo** | 55 s | Cannot edit | 6.7 GB | 7.1 GB | Apache 2.0 |
+
+Times are for one 1024 x 1024 picture on an Apple M5 Pro with 24 GB, with the model already loaded, from the app's own speed test. Loading took 5 to 12 seconds. Windows and Linux have not been timed yet.
+
+<details>
+<summary><b>More about the models</b></summary>
+
+- **Qwen Image 2.1** uses the Qwen Research License, which does not allow commercial use. The files are a community version ([chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized)) with reduced content filtering. You are responsible for what you make with it.
+- Qwen also has a **Fine** quality with 8 steps instead of 4. It took 58 seconds in an earlier test on the same Mac.
+- FLUX.2 klein 4B and Z-Image share one 2.5 GB file, so the second of the two is a smaller download.
+- You can put your own `.safetensors`, `.gguf` or `.ckpt` model in `models/custom`.
+
+</details>
 
 ## Start
 
-1. Copy the whole folder to your computer or an external drive. exFAT drives work.
-2. Start it:
-   - **Windows:** double-click `windows.bat`
-   - **macOS:** open Terminal, type `bash `, drag `mac.sh` into the window and press Return
-   - **Linux:** run `bash linux.sh` in a terminal
-3. The first start on each system downloads what that system needs. After that it works offline.
-4. Your browser opens. Download a model, describe a picture and press **Make it**. The picture forms on the middle card. Click it to see it in full.
+1. **Get the folder.** On GitHub, choose **Code > Download ZIP** and unpack it on your computer or an external drive. exFAT drives work.
+2. **Open it:**
+
+   | System | How |
+   |---|---|
+   | Windows | Double-click `windows.bat` |
+   | macOS | Open Terminal, type `bash `, drag `mac.sh` into the window and press Return |
+   | Linux | Run `bash linux.sh` in a terminal |
+
+3. **Wait for the first setup.** It downloads what that system needs, once. Your browser then opens the app.
+4. **Download a model, describe a picture and press Make it.**
 
 Keep the terminal window open while you use the app. Close it to stop.
 
-## Using it
+## A look inside
 
-- **Edit a photo:** drop, paste or add up to three photos, then say what to change. **Edit this** starts from a picture you made.
-- **Theme, number of pictures, steps and seed** are under Settings. The theme follows your computer until you choose one.
-- **Library:** the link at the top opens every picture. Type a word in the box at the bottom to find pictures made with it. Point at one to edit, save or delete it. The two buttons at the top switch between cards and a list. Tick pictures to download or delete several at once; several pictures download as one zip file.
-- **Keyboard:** Enter makes the picture, Shift + Enter starts a new line, Esc switches between the home screen and the picture, the arrow keys move through your pictures. **Back to first** under the cards rolls straight back to the first card. Back always returns to the screen you came from.
+<table>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="images/picture-dark.webp"><img src="images/picture-light.webp" alt="An open picture with its words, buttons and the other pictures beside it"></picture><br><b>Open a picture</b> to edit it, save it or change its words.</td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="images/library-dark.webp"><img src="images/library-light.webp" alt="The Library with a grid of pictures and a search box"></picture><br><b>The Library</b> keeps every picture. Find one by its words.</td>
+</tr>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="images/models-dark.webp"><img src="images/models-light.webp" alt="The Models screen with four models and facts about Qwen Image 2.1"></picture><br><b>Models</b> shows the size, memory and license before you download.</td>
+<td width="50%" valign="top">
 
-## What your computer needs
+**Good to know**
 
-| System | Needed |
-|---|---|
-| Windows | Windows 10 or 11, 64-bit. A current graphics driver. If Microsoft's Visual C++ runtime is missing, setup asks before opening Microsoft's installer. |
-| macOS | Apple Silicon and macOS 26 or newer |
-| Linux | 64-bit Intel or AMD, glibc 2.38 or newer (for example Ubuntu 24.04), `libatomic`, `libgomp`, and for graphics cards the driver and Vulkan loader |
+- Drop, paste or add up to three photos to edit.
+- **Edit this** starts from a picture you made.
+- Tick pictures in the Library to download or delete several at once.
+- The light or dark theme follows your computer until you choose one.
+- **Enter** makes the picture, **Shift + Enter** starts a new line, **Esc** switches between home and the picture, and the arrow keys move through your pictures.
 
-NVIDIA cards use CUDA, other cards use Vulkan, and Macs use Metal. Without a supported card, pictures are made on the processor, which is slow. AMD and Intel graphics cards have not been tested.
+</td>
+</tr>
+</table>
 
-## Models
+## Which model fits my computer?
 
-| Model | Download | Creates | Edits photos | License |
-|---|---|---|---|---|
-| Qwen Image 2.1 | 12.3 GB | Yes | Yes | **Non-commercial use only** (Qwen Research License) |
-| FLUX.2 klein 4B | 5.4 GB | Yes | Yes | Apache 2.0, commercial use allowed |
-| FLUX.2 klein Small | 4.5 GB | Yes | Yes | Apache 2.0, commercial use allowed |
-| Z-Image Turbo | 6.7 GB | Yes | No | Apache 2.0, commercial use allowed |
-
-The app looks at the computer's memory and graphics, picks a model to start with, and labels each one:
+The app works this out for you and shows these labels:
 
 | Computer | Qwen Image | FLUX.2 klein 4B | FLUX.2 klein Small | Z-Image |
 |---|---|---|---|---|
@@ -55,48 +104,21 @@ The app looks at the computer's memory and graphics, picks a model to start with
 
 "Could work" means the model is larger than the memory it can use, or the computer is slow for it. Where memory is short, the app loads the model in parts for each picture, so a slow USB drive makes it slower still. The limits come from memory measured on a Mac and have not been tested on every kind of computer. If a card's memory cannot be read, the models have no labels.
 
-A model takes more memory while it works than its download size, and photo edits can take the most. Measured at 1024 x 1024:
+The model starts loading when the app opens. Click its name at the top of the home screen to choose another one. The button beside it unloads the model to free memory.
 
-| Model | Download | Memory, new picture | Memory, photo edit |
-|---|---|---|---|
-| Qwen Image 2.1 | 12.3 GB | 12 GB | 15 GB |
-| FLUX.2 klein 4B | 5.4 GB | 6.1 GB | 6.1 GB |
-| FLUX.2 klein Small | 4.5 GB | 5.2 GB | 5.2 GB |
-| Z-Image Turbo | 6.7 GB | 7.1 GB | Cannot edit |
+## What your computer needs
 
-FLUX.2 klein 4B and Z-Image share one 2.5 GB file, so the second of the two is a smaller download.
-
-The Qwen files are a community version ([chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized)) with reduced content filtering. You are responsible for what you make with it.
-
-You can also put your own `.safetensors`, `.gguf` or `.ckpt` model in `models/custom`.
-
-## Measured speed
-
-One 1024 x 1024 picture with the model already loaded:
-
-| Computer | Model and quality | Time |
-|---|---|---|
-| Apple M5 Pro, 24 GB | Qwen Image 2.1, Fast (4 steps) | 33 s |
-| Apple M5 Pro, 24 GB | Qwen Image 2.1, Fine (8 steps) | 58 s |
-| Apple M5 Pro, 24 GB | Qwen Image 2.1, photo edit, Fast | 53 s |
-| Apple M5 Pro, 24 GB | FLUX.2 klein 4B (4 steps) | 16 s |
-| Apple M5 Pro, 24 GB | FLUX.2 klein 4B, photo edit | 35 s |
-| Apple M5 Pro, 24 GB | FLUX.2 klein Small (4 steps) | 15 s |
-| Apple M5 Pro, 24 GB | FLUX.2 klein Small, photo edit | 31 s |
-| Apple M5 Pro, 24 GB | Z-Image Turbo (8 steps) | 42 s |
-
-The model starts loading when the app opens, about 10 seconds on that Mac, and the app shows how far it is. A picture asked for sooner waits for it. The model's name is at the top of the home screen: click it to choose another model. The button beside it unloads the model to free memory, and the next picture loads it again. The Models screen has the same button, and shows how much memory the loaded model takes. Making a picture needs some more on top of that.
-
-**Time your own computer:** close the app, then double-click `setup\speed-test.bat` on Windows, or run `bash linux.sh --speed-test` or `bash mac.sh --speed-test`. The report is saved in `data/speed-test`. To check everything else too, follow the [test checklist](TEST-CHECKLIST.md).
-
-## Folders
-
-| Folder | Contents |
+| System | Needed |
 |---|---|
-| `runtime/windows`, `runtime/linux`, `runtime/mac` | Programs downloaded for each system. Safe to delete; setup downloads them again. |
-| `models` | Models, shared by all systems |
-| `outputs` | Your pictures and their settings. Deleted pictures move to `outputs/deleted`. **Settings > Change folder** saves new pictures somewhere else; earlier ones stay where they are and still show in the app. If that folder is not connected, new pictures go to `outputs`. |
-| `data` | App settings and speed measurements per computer |
+| Windows | Windows 10 or 11, 64-bit. A current graphics driver. If Microsoft's Visual C++ runtime is missing, setup asks before opening Microsoft's installer. |
+| macOS | Apple Silicon and macOS 26 or newer |
+| Linux | 64-bit Intel or AMD, glibc 2.38 or newer (for example Ubuntu 24.04), `libatomic`, `libgomp`, and for graphics cards the driver and Vulkan loader |
+
+NVIDIA cards use CUDA, other cards use Vulkan, and Macs use Metal. Without a supported card, pictures are made on the processor, which is slow. AMD and Intel graphics cards have not been tested.
+
+## Time your own computer
+
+Close the app, then double-click `setup\speed-test.bat` on Windows, or run `bash linux.sh --speed-test` or `bash mac.sh --speed-test`. The report is saved in `data/speed-test`. To check everything else too, follow the [test checklist](TEST-CHECKLIST.md).
 
 ## If something goes wrong
 
@@ -105,6 +127,18 @@ The model starts loading when the app opens, about 10 seconds on that Mac, and t
 - **Not enough memory:** choose a model with a better label, or close other apps that use the graphics card.
 - **Engine details:** `runtime/<system>/engine.log`
 
+<details>
+<summary><b>What is in the folder</b></summary>
+
+| Folder | Contents |
+|---|---|
+| `runtime/windows`, `runtime/linux`, `runtime/mac` | Programs downloaded for each system. Safe to delete; setup downloads them again. |
+| `models` | Models, shared by all systems |
+| `outputs` | Your pictures and their settings. Deleted pictures move to `outputs/deleted`. **Settings > Change folder** saves new pictures somewhere else; earlier ones stay where they are and still show in the app. If that folder is not connected, new pictures go to `outputs`. |
+| `data` | App settings and speed measurements per computer |
+
+</details>
+
 ## Privacy
 
 Pictures, photos and prompts stay on your computer. The app goes online only to download programs and models, and only its own page can use its local server.
@@ -112,3 +146,5 @@ Pictures, photos and prompts stay on your computer. The app goes online only to 
 ## Credits
 
 Image engine: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) (MIT). Runs on [Node.js](https://nodejs.org). Font: Figtree (SIL Open Font License, see `app/ui/fonts/LICENSE.txt`). Model logos: [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT, see `app/ui/logos/LICENSE.txt`); they are trademarks of their owners. App license: see [LICENSE](LICENSE).
+
+A [Tech Jarves](https://github.com/techjarves) project.
