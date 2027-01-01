@@ -25,9 +25,57 @@ INCOMPLETE=0    # 1 when a download failed and something older is used instead
 STALE_ENGINE="" # version of an older engine that is still in use
 ENGINES=""      # engines that started on this computer, fastest first
 GPU=""
+SHOW_PAGE=0     # 1 to show the progress in the browser, as soon as Node.js is installed
+MAY_WAIT=1      # 0 when an installed version can start instead of waiting for Try again
+PAGE=""         # process id of the setup page
+STEPS="$WORK/steps"
+PROBLEM=""      # the last warning, shown on the page when setup stops
 
-say()  { echo "  $1"; }
-warn() { echo "  ! $1" >&2; }
+# The page shows the steps, so this window only repeats problems.
+say()  { page_runs || echo "  $1"; }
+warn() { PROBLEM="$1"; echo "  ! $1" >&2; }
+
+# ── Setup page in the browser ───────────────────────────────────────────────
+
+page_runs() { [[ -n "$PAGE" ]] && kill -0 "$PAGE" 2>/dev/null; }
+
+# tell <word> [values]: tells the page about a step. docs/CONTRACT.md lists them.
+tell() {
+  [[ -n "$PAGE" ]] || return 0
+  local IFS=$'\t'
+  printf '%s\n' "$*" >> "$STEPS"
+}
+
+start_page() {
+  [[ $SHOW_PAGE -eq 1 && -z "$PAGE" ]] || return 0
+  rm -f "$STEPS.answer"
+  : > "$STEPS" || return 0
+  PIS_OS="$OS" "$RUN/node/bin/node" "$ROOT/app/server/setup.mjs" "$STEPS" "$$" < /dev/null &
+  PAGE=$!
+}
+
+# The page ends by itself after this, and the app takes over its address.
+stop_page() {
+  [[ -n "$PAGE" ]] || return 0
+  tell end
+  wait "$PAGE" 2>/dev/null
+  PAGE=""
+}
+
+# Waits for the Try again button. Fails when nobody has the page open.
+wait_for_retry() {
+  [[ $MAY_WAIT -eq 1 ]] || return 1
+  tell failed "$PROBLEM"
+  while page_runs; do
+    if [[ -s "$STEPS.answer" ]]; then
+      rm -f "$STEPS.answer"
+      tell retry
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
 
 # The only place that deletes folders. It refuses anything outside the runtime folders.
 discard() {
@@ -277,7 +325,7 @@ download() {
     before="$(file_size "$part")"
     if [[ -z "$size" || "$(file_size "$part")" -lt "$size" ]]; then
       if command -v curl >/dev/null 2>&1; then
-        curl -fL -# -C - --connect-timeout 20 --speed-limit 1000 --speed-time 60 -o "$part" "$url" || code=$?
+        curl -fL "$(page_runs && echo -sS || echo '-#')" -C - --connect-timeout 20 --speed-limit 1000 --speed-time 60 -o "$part" "$url" || code=$?
       else
         wget -c --tries=1 --timeout=60 -O "$part" "$url" || code=$?
       fi
@@ -295,6 +343,7 @@ download() {
         warn "The downloaded file is damaged (SHA-256 does not match)."
         [[ $bad -lt 2 ]] || return 1
         say "Downloading it again."
+        tell note "The file was damaged. Downloading it again…"
         continue
       fi
     fi
@@ -321,6 +370,7 @@ download() {
     if [[ "$(file_size "$part")" -gt $((before + 1000000)) ]]; then try=1; fi
     if [[ $try -lt 5 ]]; then
       say "The download stopped. Trying again ($((try + 1)) of 5)."
+      tell note "The connection stopped. Trying again…"
       sleep $((try * 2))
     fi
     try=$((try + 1))
@@ -504,6 +554,7 @@ prepare_engine() {
   have="$(cat "$dir/.version" 2>/dev/null)"
 
   if [[ -n "$have" ]] && [[ "$have" == "$want" || "$(cat "$dir/.skipped" 2>/dev/null)" == "$want" ]]; then
+    tell test
     if engine_starts "$id" "$dir"; then
       say "The $label is ready."
       return 0
@@ -519,12 +570,15 @@ prepare_engine() {
   url="$(versions_get "$key.url")"
   size="$(versions_get "$key.size")"
   archive="$WORK/${url##*/}"
+  tell engine "$id"
+  tell file "$archive.part" "$size"
   if ! have_space $((${size:-100000000} * 4)) || ! download "$key" "$archive" "$label"; then
     use_installed_engine "$id" "$have" "$want"
     return
   fi
 
   say "Unpacking and testing the $label. This can take a minute."
+  tell install
   if ! mkdir -p "$new/files" || ! extract_zip "$archive" "$new/unpacked" ||
     ! collect_engine_files "$new/unpacked" "$new/files" || ! echo "$want" > "$new/files/.version"; then
     discard "$new"
@@ -535,6 +589,7 @@ prepare_engine() {
   rm -f "$archive"
   discard "$new/unpacked"
 
+  tell test
   if engine_starts "$id" "$new/files"; then
     swap_in "$new/files" "engine/$id" || return 1
     say "The $label is ready."
@@ -552,7 +607,26 @@ prepare_engine() {
   return 1
 }
 
-add_engine() { if prepare_engine "$1"; then ENGINES="$ENGINES $1"; fi; }
+add_engine() {
+  tell engine "$1"
+  if prepare_engine "$1"; then
+    ENGINES="$ENGINES $1"
+    tell works
+  else
+    tell fails
+  fi
+}
+
+has_cuda() { [[ -n "$(find_library libcuda.so.1)" || -e /usr/lib/wsl/lib/libcuda.so.1 ]]; }
+
+# The engines that install_engines will try, for the page
+planned_engines() {
+  local plan=""
+  if [[ "$GPU" == apple ]]; then echo metal; return; fi
+  if [[ "$GPU" == nvidia ]] && has_cuda; then plan=cuda; fi
+  if [[ "$GPU" != none && -n "$(find_library libvulkan.so.1)" ]]; then plan="$plan${plan:+,}vulkan"; fi
+  echo "${plan:-cpu}"
+}
 
 add_vulkan() {
   if [[ -z "$(find_library libvulkan.so.1)" ]]; then
@@ -565,10 +639,16 @@ add_vulkan() {
 }
 
 install_engines() {
+  ENGINES=""
+  STALE_ENGINE=""
+  if [[ -n "$PAGE" ]]; then
+    tell gpu "$GPU"
+    tell plan "$(planned_engines)"
+  fi
   case "$GPU" in
     apple) add_engine metal ;;
     nvidia)
-      if [[ -n "$(find_library libcuda.so.1)" || -e /usr/lib/wsl/lib/libcuda.so.1 ]]; then
+      if has_cuda; then
         add_engine cuda
       else
         warn "The NVIDIA driver is not installed, so the CUDA engine is skipped."
@@ -623,7 +703,18 @@ run_setup() {
   trap 'echo; say "Setup stopped. Run it again to continue."; exit 130' INT TERM
   if [[ "$OS" == linux ]]; then check_linux_libraries || return 1; fi
   recover_work_folder
-  if ! install_node || ! install_engines || ! write_state; then
+  local finished=0 node_incomplete
+  if install_node; then
+    node_incomplete=$INCOMPLETE
+    start_page
+    while true; do
+      INCOMPLETE=$node_incomplete
+      if install_engines && write_state; then finished=1; tell ready; break; fi
+      wait_for_retry || break
+    done
+    stop_page
+  fi
+  if [[ $finished -eq 0 ]]; then
     warn "Setup did not finish. Partial downloads are kept, so running it again continues."
     return 1
   fi
@@ -652,6 +743,7 @@ up_to_date() {
 }
 
 launch() {
+  [[ "$*" == *--speed-test* ]] || SHOW_PAGE=1
   if [[ "${1:-}" == --setup ]]; then
     REPAIR=1
     shift
@@ -667,6 +759,7 @@ launch() {
   elif ! up_to_date; then
     if is_online; then
       say "Updating Portable Image Studio."
+      MAY_WAIT=0
       if ! run_setup; then
         installed || return 1
         say "Starting the installed version."

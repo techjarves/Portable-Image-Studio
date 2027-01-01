@@ -29,7 +29,10 @@ if not exist "runtime\windows\setup.json" goto :setup
 if not errorlevel 1 if errorlevel 0 goto :launch
 
 :setup
-"%PS%" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "setup\setup.ps1"
+rem Progress is shown in the browser, except before a speed test.
+set "PAGE=-Page"
+if "%~1"=="--speed-test" set "PAGE="
+"%PS%" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "setup\setup.ps1" %PAGE%
 if errorlevel 1 goto :setup_failed
 if not errorlevel 0 goto :setup_failed
 

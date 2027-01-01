@@ -69,7 +69,7 @@ The first picture after starting takes longer: 152 seconds with Qwen and 63 with
    | macOS | Open Terminal, type `bash `, drag `mac.sh` into the window and press Return |
    | Linux | Run `bash linux.sh` in a terminal |
 
-3. **Wait for the first setup.** It downloads what that system needs, once. Your browser then opens the app.
+3. **Wait for the first setup.** After a moment your browser opens and shows the progress. It downloads what that system needs, once, and then the app opens on the same page.
 4. **Download a model, describe a picture and press Make it.**
 
 Keep the terminal window open while you use the app. Close it to stop.
@@ -129,7 +129,7 @@ Close the app, then double-click `setup\speed-test.bat` on Windows, or run `bash
 
 ## If something goes wrong
 
-- **Setup stopped:** start the launcher again. Downloads continue where they stopped.
+- **Setup stopped:** press **Try again** on the page, or start the launcher again. Downloads continue where they stopped.
 - **Repair on macOS or Linux:** `bash mac.sh --setup` or `bash linux.sh --setup`. On Windows, delete `runtime\windows\setup.json` and start again.
 - **Not enough memory:** choose the recommended model, or close other apps that use the graphics card.
 - **Engine details:** `runtime/<system>/engine.log`

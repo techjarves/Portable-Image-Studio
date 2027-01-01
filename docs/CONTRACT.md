@@ -20,4 +20,14 @@ runtime/<os>/tmp/           downloads and staging, removed when setup succeeds; 
 - Downloads resume from `.part` files and are checked against SHA-256 before use. New files are staged and swapped in only when complete.
 - No symlinks, no npm, no admin rights, no writes outside this folder except the Linux copy above. Ignore `._*` files.
 
+## The setup page
+
+Setup installs Node.js in its own window first. It then starts `app/server/setup.mjs`, which shows the rest in the browser. Setup does not depend on the page: without it, progress and questions stay in the window.
+
+- Setup adds lines to `runtime/<os>/tmp/steps`. Each is a word and its values, separated by tabs: `gpu <vendor>`, `plan <engine ids, with commas>`, `engine <id>`, `file <.part path> <bytes>`, `install`, `test`, `works`, `fails`, `note <text>`, `ask runtime`, `answered`, `failed <text>`, `retry`, `ready`, `end`.
+- The page's buttons write `retry`, `yes` or `no` to `steps.answer`, which setup reads and deletes.
+- The page server stops after `end`, when setup itself is gone, or 20 seconds after a problem or question if nobody has the page open.
+- After `end` it leaves its port in `runtime/<os>/setup-page.json`. The app starts on that port, so the open page turns into the app.
+- There is no page for `--speed-test` or when `setup.sh` runs without `launch`.
+
 The launcher then runs `node app/server/main.mjs` with `PIS_OS=<os>`. The server picks its own free port, opens the browser and stops the engine it started. Launchers never kill other programs.

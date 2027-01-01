@@ -1,66 +1,35 @@
-import { spawn } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
-import { OS, ROOT, UI, driveProblem } from './paths.mjs'
+import { ROOT, RUNTIME, driveProblem, readJson } from './paths.mjs'
 import * as engine from './engine.mjs'
 import * as gallery from './gallery.mjs'
 import * as machine from './machine.mjs'
 import * as studio from './studio.mjs'
+import { FIRST_PORT, allowed, json, listen, openBrowser, openPath, protect, readBody, sendFile, sendPage, startEvents } from './web.mjs'
 import { sendZip } from './zip.mjs'
 
-const FIRST_PORT = Number(process.env.PIS_PORT) || 41730
 const APP = 'portable-image-studio'
 const folderId = crypto.createHash('sha256').update(ROOT).digest('hex').slice(0, 16)
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' }
 let port = 0
 
-const json = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(body)) }
-
-async function readBody(req, limit = 80e6) {
-  const chunks = []
-  let size = 0
-  for await (const chunk of req) {
-    size += chunk.length
-    if (size > limit) throw Object.assign(new Error('Those photos are too large.'), { status: 413 })
-    chunks.push(chunk)
-  }
-  try { return chunks.length ? JSON.parse(Buffer.concat(chunks)) : {} } catch { throw Object.assign(new Error('Bad request.'), { status: 400 }) }
-}
-
-// Only this app's own page may talk to the server: other websites open in the same browser may not.
-function allowed(req) {
-  const hosts = [`127.0.0.1:${port}`, `localhost:${port}`]
-  if (!hosts.includes(req.headers.host)) return false
-  const { origin } = req.headers
-  if (origin && !hosts.some(host => origin === `http://${host}`)) return false
-  const site = req.headers['sec-fetch-site']
-  if (site === 'cross-site' || site === 'same-site') return req.headers['sec-fetch-mode'] === 'navigate' && req.method === 'GET'
-  return req.method === 'GET' || req.headers['content-type']?.startsWith('application/json')
-}
-
-function sendFile(req, res, file, cache) {
-  let info
-  try { info = fs.statSync(file) } catch { return json(res, 404, { error: 'Not found' }) }
-  if (!info.isFile()) return json(res, 404, { error: 'Not found' })
-  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Content-Length': info.size, 'Cache-Control': cache })
-  fs.createReadStream(file).on('error', () => res.destroy()).pipe(res)
-}
-
 function events(req, res) {
-  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
+  startEvents(res)
   const stop = studio.subscribe((type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`))
   const beat = setInterval(() => res.write(':\n\n'), 20000)
   req.on('close', () => { clearInterval(beat); stop() })
 }
 
-function openPath(target) {
-  const [command, args] = { windows: ['explorer.exe', [target]], mac: ['open', [target]], linux: ['xdg-open', [target]] }[OS]
-  spawn(command, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref()
-}
+// Setup ran just now on this port, and its page may still be open. It asks here again, and then shows the app.
+const setupPage = readJson(path.join(RUNTIME, 'setup-page.json'), null)
+fs.rmSync(path.join(RUNTIME, 'setup-page.json'), { force: true })
+const handover = setupPage && Math.abs(Date.now() - setupPage.time) < 60000 ? setupPage.port : 0
+let pageCame
+const pageBack = new Promise(resolve => { pageCame = resolve })
 
 const routes = {
+  'GET /api/setup': async (req, res) => { pageCame(true); await ready; startEvents(res).end('event: app\ndata: {}\n\n') },
   'GET /api/hello': (req, res) => json(res, 200, { app: APP, folder: folderId }),
   'GET /api/state': (req, res) => json(res, 200, studio.snapshot()),
   'GET /api/events': events,
@@ -87,16 +56,14 @@ let started
 const ready = new Promise(resolve => { started = resolve })
 
 const server = http.createServer(async (req, res) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff')
-  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
-  res.setHeader('Referrer-Policy', 'no-referrer')
+  protect(res)
   try {
-    if (!allowed(req)) return json(res, 403, { error: 'Not allowed' })
+    if (!allowed(req, port)) return json(res, 403, { error: 'Not allowed' })
     const { pathname } = new URL(req.url, 'http://localhost')
     const route = routes[`${req.method} ${pathname}`]
     if (route) {
       // The page may ask before the app knows the computer and its models.
-      if (pathname !== '/api/hello') await ready
+      if (!['/api/hello', '/api/setup'].includes(pathname)) await ready
       await route(req, res)
       if (!res.headersSent) json(res, 200, { ok: true })
       return
@@ -106,24 +73,13 @@ const server = http.createServer(async (req, res) => {
       const file = pathname.startsWith('/images/') ? gallery.imagePath(pathname.slice(8)) : gallery.thumbPath(pathname.slice(8))
       return file ? sendFile(req, res, file, 'private, max-age=31536000, immutable') : json(res, 404, { error: 'Not found' })
     }
-    const file = path.join(UI, path.normalize(decodeURIComponent(pathname === '/' ? '/index.html' : pathname)))
-    if (!file.startsWith(UI + path.sep)) return json(res, 404, { error: 'Not found' })
-    sendFile(req, res, file, pathname.startsWith('/fonts/') ? 'max-age=604800' : 'no-cache')
+    sendPage(req, res, pathname, '/index.html')
   } catch (error) {
     const drive = driveProblem(error)
     if (!res.headersSent) json(res, error.status || (drive ? 507 : 500), { error: error.status ? error.message : drive || 'Something went wrong.' })
     if (!error.status) console.error(drive || error)
   }
 })
-
-function listen(wanted) {
-  return new Promise((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(wanted, '127.0.0.1', () => { server.removeListener('error', reject); port = server.address().port; resolve() })
-  })
-}
-
-const openBrowser = url => { if (process.env.PIS_NO_BROWSER !== '1') openPath(url) }
 
 process.on('exit', engine.killEngineNow)
 for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(name, () => process.exit(0))
@@ -140,14 +96,18 @@ if (process.argv.includes('--speed-test')) {
   process.exit(0)
 }
 
-try { await listen(FIRST_PORT) } catch (error) {
+async function showRunning() {
+  if (!await running()) return
+  console.log('  Portable Image Studio is already running. Opening it in your browser.')
+  openBrowser(`http://127.0.0.1:${FIRST_PORT}`)
+  process.exit(0)
+}
+
+if (handover && handover !== FIRST_PORT) await showRunning()
+try { port = await listen(server, handover || FIRST_PORT) } catch (error) {
   if (error.code !== 'EADDRINUSE' && error.code !== 'EACCES') throw error
-  if (await running()) {
-    console.log('  Portable Image Studio is already running. Opening it in your browser.')
-    openBrowser(`http://127.0.0.1:${FIRST_PORT}`)
-    process.exit(0)
-  }
-  await listen(0)
+  await showRunning()
+  port = await listen(server, 0)
 }
 
 machine.identify(engine.detectDevice())
@@ -158,4 +118,4 @@ studio.preload()
 
 const url = `http://127.0.0.1:${port}`
 console.log(`\n  Portable Image Studio is ready: ${url}\n  Keep this window open while you use it. Close it to stop.\n`)
-openBrowser(url)
+if (!handover || !await Promise.race([pageBack, new Promise(resolve => setTimeout(resolve, 3000))])) openBrowser(url)

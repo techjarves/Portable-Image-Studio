@@ -1,0 +1,21 @@
+/* The setup page. Colours, font and the glow come from the app. */
+body.setup { --veil: #ffffffb0; --box: #ffffffeb; background: #eee; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: auto }
+[data-mode="dark"] body.setup { --veil: #0b0a10a8; --box: #1e1c24f2; background: #15131a }
+.shade { position: fixed; inset: 0; z-index: -1; overflow: hidden } .shade img { position: absolute; top: -140px; left: -140px; width: calc(100% + 280px); height: calc(100% + 280px); object-fit: cover; filter: blur(70px) saturate(1.25) } .shade::after { content: ""; position: absolute; inset: 0; background: var(--veil) }
+.setup header { display: flex; align-items: center; gap: 12px; padding: 20px 32px; font-weight: 700 } .setup header img { width: 34px; height: 34px }
+.setup main { display: grid; padding: 16px 20px 64px } .card-setup { margin: auto; width: min(560px, 100%); padding: 36px 40px; border-radius: 36px; background: var(--box) }
+.setup h1 { margin: 0; font-size: 28px; line-height: 1.2 } .gist { margin-top: 8px; color: var(--soft) }
+.setup ol { list-style: none; padding: 0; margin: 26px 0 0 }
+.setup li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--field) }
+.setup li b { font-weight: 600 } .setup li span { color: var(--soft); font-variant-numeric: tabular-nums }
+.setup li i { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--field); display: grid; place-items: center }
+.setup .done i { box-shadow: none; background: var(--ink) } .setup li svg { display: none; width: 14px; fill: none; stroke: var(--sheet); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round } .setup .done svg { display: block }
+.setup .now i { box-shadow: none; background: conic-gradient(var(--act) 25%, var(--field) 0); mask: radial-gradient(closest-side, #0000 calc(100% - 3px), #000 calc(100% - 2px)); animation: setup-turn 1s linear infinite }
+.setup .wait b { color: var(--soft); font-weight: 500 } .setup .bad i { box-shadow: inset 0 0 0 2px var(--bad) }
+.load { grid-column: 2 / -1; margin-top: 12px } .load div { height: 8px; border-radius: 99px; background: var(--field); overflow: hidden } .load u { display: block; height: 100%; border-radius: 99px; background: var(--act); transition: width .3s linear }
+.load p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-top: 8px; font-size: 15px; font-weight: 400 }
+.foot-setup { display: flex; align-items: center; justify-content: space-between; gap: 16px 20px; margin-top: 22px; font-size: 15px; font-weight: 400; color: var(--soft) } .foot-setup.bad p { color: var(--bad); font-weight: 500 } .foot-setup p:empty { display: none }
+#buttons { display: flex; flex-wrap: wrap; gap: 10px } #buttons button { height: 48px; padding: 0 28px; border-radius: 99px; background: var(--ink); color: var(--sheet); font-size: 16px; font-weight: 600; white-space: nowrap } #buttons button + button { background: var(--field); color: var(--ink) } #buttons button:disabled { opacity: .5; cursor: default }
+@keyframes setup-turn { to { rotate: 1turn } }
+@media (prefers-reduced-motion: reduce) { .setup .now i { animation: none } .load u { transition: none } }
+@media (max-width: 560px) { .setup header { padding: 16px 20px } .card-setup { padding: 26px 22px; border-radius: 28px } .setup h1 { font-size: 25px } .foot-setup { flex-wrap: wrap } #buttons, #buttons button { width: 100% } }

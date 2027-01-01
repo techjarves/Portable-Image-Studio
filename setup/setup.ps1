@@ -1,7 +1,8 @@
 # Portable Image Studio - Windows setup. Works in Windows PowerShell 5.1 without admin rights.
 # Installs Node.js and the image engine into runtime\windows\ (see docs\CONTRACT.md).
 # -Check only tests whether setup is current: exit code 0 = current, 10 = setup must run.
-param([switch]$Check)
+# -Page also shows the progress in the browser, as soon as Node.js is installed.
+param([switch]$Check, [switch]$Page)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -16,7 +17,59 @@ $setupFile = Join-Path $runDir 'setup.json'
 $script:offline = $false
 $script:askedForRuntime = $false
 
-function Write-Info { param([string]$Text) Write-Host "  $Text" }
+$script:pageProcess = $null
+$stepsFile = Join-Path $tmpDir 'steps'
+
+# --- Setup page in the browser -----------------------------------------------
+
+function Test-Page { return ($null -ne $script:pageProcess -and -not $script:pageProcess.HasExited) }
+
+# Tells the page about a step. docs\CONTRACT.md lists them.
+function Send-Step {
+    if ($null -eq $script:pageProcess) { return }
+    $line = (@($args | ForEach-Object { ([string]$_) -replace '\s+', ' ' }) -join "`t") + "`n"
+    try { [IO.File]::AppendAllText($stepsFile, $line) } catch { }
+}
+
+function Start-Page {
+    if (-not $Page -or $null -ne $script:pageProcess) { return }
+    try {
+        [IO.File]::WriteAllText($stepsFile, '')
+        $info = New-Object Diagnostics.ProcessStartInfo
+        $info.FileName = Join-Path $nodeDir 'node.exe'
+        $info.Arguments = '"{0}" "{1}" {2}' -f [IO.Path]::Combine($rootDir, 'app', 'server', 'setup.mjs'), $stepsFile, $PID
+        $info.WorkingDirectory = $rootDir
+        $info.UseShellExecute = $false
+        $info.EnvironmentVariables['PIS_OS'] = 'windows'
+        $script:pageProcess = [Diagnostics.Process]::Start($info)
+    } catch { }
+}
+
+# The page ends by itself after this, and the app takes over its address.
+function Stop-Page {
+    if ($null -eq $script:pageProcess) { return }
+    Send-Step 'end'
+    try { if (-not $script:pageProcess.WaitForExit(5000)) { $script:pageProcess.Kill() } } catch { }
+    $script:pageProcess = $null
+}
+
+# Waits for a button on the page. Empty when nobody has the page open.
+function Wait-Answer {
+    $file = "$stepsFile.answer"
+    while (Test-Page) {
+        if ([IO.File]::Exists($file)) {
+            try {
+                $answer = [IO.File]::ReadAllText($file).Trim()
+                if ($answer) { [IO.File]::Delete($file); return $answer }
+            } catch { }
+        }
+        Start-Sleep -Milliseconds 300
+    }
+    return ''
+}
+
+# The page shows the steps, so this window only repeats problems.
+function Write-Info { param([string]$Text) if (-not (Test-Page)) { Write-Host "  $Text" } }
 function Write-Warn { param([string]$Text) Write-Host "  $Text" -ForegroundColor Yellow }
 
 function Read-Json {
@@ -166,6 +219,7 @@ function Test-Online {
 
 function Write-Progress-Line {
     param([string]$Text)
+    if (Test-Page) { return }
     Write-Host -NoNewline ("`r  " + $Text.PadRight(74).Substring(0, 74))
 }
 
@@ -244,8 +298,14 @@ function Receive-File {
         if ($out) { $out.Close() }
         if ($in) { $in.Close() }
         if ($resp) { $resp.Close() }
-        Write-Host ''
+        if (-not (Test-Page)) { Write-Host '' }
     }
+}
+
+# The checksum in the name keeps files of different versions apart.
+function Get-PartPath {
+    param($Entry)
+    return (Join-Path $tmpDir ($Entry.sha256.Substring(0, 8) + '-' + ([Uri]$Entry.url).Segments[-1] + '.part'))
 }
 
 # Downloads one entry of versions.json and returns the path of the checked file.
@@ -253,9 +313,7 @@ function Get-Download {
     param($Entry, [string]$Label)
     $size = [long]0
     if ($Entry.size) { $size = [long]$Entry.size }
-    $name = ([Uri]$Entry.url).Segments[-1]
-    # The checksum in the name keeps files of different versions apart.
-    $part = Join-Path $tmpDir ($Entry.sha256.Substring(0, 8) + '-' + $name + '.part')
+    $part = Get-PartPath $Entry
 
     if (-not ($size -gt 0 -and [IO.File]::Exists($part) -and (New-Object IO.FileInfo $part).Length -eq $size)) {
         if (-not $script:offline -and -not (Test-Online $Entry.url)) { $script:offline = $true }
@@ -276,6 +334,7 @@ function Get-Download {
             if ($after -gt $before + 1MB) { $failures = 1 } else { $failures++ }
             if ($failures -ge 5) { throw "Download of $Label failed: $($_.Exception.GetBaseException().Message)" }
             Write-Warn 'Download interrupted. Continuing in a moment...'
+            Send-Step 'note' 'The connection stopped. Trying again...'
             Start-Sleep -Seconds (2 * $failures)
             continue
         }
@@ -285,6 +344,7 @@ function Get-Download {
         $badFiles++
         if ($badFiles -ge 2) { throw "The downloaded file for $Label is damaged (wrong checksum)." }
         Write-Warn 'The downloaded file is damaged. Downloading it again...'
+        Send-Step 'note' 'The file was damaged. Downloading it again...'
     }
 }
 
@@ -392,8 +452,10 @@ function Repair-Runtime {
     Write-Info "Missing: $($missing -join ', ')"
     Write-Info "Setup can download the installer from Microsoft (about 20 MB): $url"
     Write-Info 'It installs into Windows, not this folder, and needs administrator approval.'
-    $answer = ''
-    try { $answer = Read-Host '  Download and open it now? (Y/N)' } catch { }
+    Send-Step 'ask' 'runtime'
+    $answer = Wait-Answer
+    if (-not $answer) { try { $answer = Read-Host '  Download and open it now? (Y/N)' } catch { } }
+    Send-Step 'answered'
     if ($answer -notmatch '^\s*y') {
         Write-Info 'Skipped. You can install it yourself from the address above.'
         return $false
@@ -447,6 +509,7 @@ function Install-Engine {
     if ($Id -eq 'cuda') { $parts += $Info.windows.'cuda-runtime' }
     if ($Id -eq 'cuda') { Assert-FreeSpace 2600MB } else { Assert-FreeSpace 150MB }
 
+    foreach ($part in $parts) { Send-Step 'file' (Get-PartPath $part) $part.size }
     $zips = @()
     $number = 0
     foreach ($part in $parts) {
@@ -456,6 +519,7 @@ function Install-Engine {
         $zips += Get-Download $part $label
     }
     Write-Info "Installing the $Id engine. This can take a few minutes..."
+    Send-Step 'install'
     $staging = Join-Path $tmpDir "$Id.new"
     Remove-Tree $staging
     foreach ($zip in $zips) { Expand-Files $zip $staging '(sd-server\.exe|\.dll|\.txt)$' }
@@ -471,6 +535,7 @@ function Test-Engine {
     $exe = Get-EngineExe $Id
     if (-not [IO.File]::Exists($exe)) { return $false }
     Write-Info "Testing the $Id engine..."
+    Send-Step 'test'
     $device = '(?im)^\s*' + $Id + '\d+\b'
     if ($Id -eq 'cpu') { $device = '(?im)^\s*cpu\d*\b' }
     foreach ($try in 1, 2) {
@@ -524,6 +589,7 @@ function Invoke-Setup {
         if ($nodeVersion -eq '') { throw 'Node.js does not start on this PC. Windows 10 or 11 (64-bit) is needed.' }
     }
 
+    Start-Page
     $gpu = Get-GpuVendor
     if ($gpu -eq '') {
         # Windows did not answer. Ask the NVIDIA tool, and otherwise just try Vulkan.
@@ -534,15 +600,18 @@ function Invoke-Setup {
             if ($run.Code -eq 0 -and $run.Output -match 'GPU \d+') { $gpu = 'nvidia' }
         }
     }
+    Send-Step 'gpu' $gpu
     $order = @('cpu')
     if ($gpu -eq 'nvidia') { $order = @('cuda', 'vulkan'); Write-Info 'NVIDIA graphics card found.' }
     elseif ($gpu -eq 'other') { $order = @('vulkan'); Write-Info 'Graphics card found.' }
     else { Write-Info 'No supported graphics card found. Images will be made on the processor, which is slow.' }
 
+    Send-Step 'plan' ($order -join ',')
     $working = @()
     $lastError = ''
     for ($i = 0; $i -lt $order.Count; $i++) {
         $id = $order[$i]
+        Send-Step 'engine' $id
         try {
             Install-Engine $id $versions.engine
         } catch {
@@ -551,11 +620,11 @@ function Invoke-Setup {
             $incomplete = $true
         }
         # A failed update leaves the previous engine in place, and that one may still work.
-        if (Test-Engine $id) { $working += $id }
+        if (Test-Engine $id) { $working += $id; Send-Step 'works' } else { Send-Step 'fails' }
         if ($i -eq $order.Count - 1 -and $working.Count -eq 0 -and $order -notcontains 'cpu') { $order += 'cpu' }
     }
     if ($working.Count -eq 0) {
-        if ($script:offline) { throw 'No internet connection. Connect to the internet and run windows.bat again.' }
+        if ($script:offline) { throw 'No internet connection. Connect to the internet and try again.' }
         if ($lastError) { throw $lastError }
         throw 'No image engine works on this PC.'
     }
@@ -607,12 +676,29 @@ try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Enum]::ToObject([Net.SecurityProtocolType], 3072)
     Disable-ErrorWindows
 
-    $finished = Invoke-Setup
+    while ($true) {
+        try {
+            $finished = Invoke-Setup
+            break
+        } catch {
+            # With the page open, its Try again button runs setup again from here.
+            if (-not (Test-Page)) { throw }
+            $message = $_.Exception.GetBaseException().Message
+            Write-Warn $message
+            Send-Step 'failed' $message
+            if ((Wait-Answer) -ne 'retry') { throw }
+            Send-Step 'retry'
+            $script:offline = $false
+            $script:askedForRuntime = $false
+        }
+    }
+    Send-Step 'ready'
     $exitCode = 0
 } catch {
     Write-Host ''
     Write-Host "  $($_.Exception.GetBaseException().Message)" -ForegroundColor Red
 } finally {
+    Stop-Page
     if ($lock) {
         $lock.Close()
         # Unfinished downloads stay, so that the next run can continue them.

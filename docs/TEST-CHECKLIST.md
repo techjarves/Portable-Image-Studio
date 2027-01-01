@@ -12,7 +12,7 @@ Do this once on each computer. Write **yes** or **no** after each line, and what
 
 - Windows: double-click `windows.bat`. Linux: run `bash linux.sh` in the folder.
 
-1. Setup finishes without an error:
+1. Setup shows its progress in the browser, finishes without an error, and the app opens on the same page:
 2. Any warning or question from the system (write its words):
 3. The browser opens with the app:
 
