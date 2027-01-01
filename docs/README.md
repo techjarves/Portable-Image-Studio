@@ -37,7 +37,16 @@ All four wrote the sign correctly. None of them got the cactus count right: the 
 | **FLUX.2 klein Small** | 17 s | 37 s | 4.5 GB | 5.2 / 5.2 GB | Apache 2.0 |
 | **Z-Image Turbo** | 55 s | Cannot edit | 6.7 GB | 7.1 GB | Apache 2.0 |
 
-Times are for one 1024 x 1024 picture on an Apple M5 Pro with 24 GB, with the model already loaded, from the app's own speed test. Loading took 5 to 12 seconds. Windows and Linux have not been timed yet.
+Times are for one 1024 x 1024 picture on an Apple M5 Pro with 24 GB, with the model already loaded, from the app's own speed test. Loading took 5 to 12 seconds.
+
+The same speed test on an older Windows 11 PC, with a 6 GB NVIDIA GTX 1060 and 16 GB of memory:
+
+| Model | New picture | Photo edit |
+|---|---|---|
+| **Qwen Image 2.1** | 108 s | 160 s |
+| **FLUX.2 klein Small** | 47 s | 107 s |
+
+The first picture after starting takes longer: 152 seconds with Qwen and 63 with FLUX.2 klein Small. On Linux, making and editing pictures was tested with Ubuntu 24.04 inside Windows (WSL) on that PC. A computer that runs only Linux has not been timed yet.
 
 <details>
 <summary><b>More about the models</b></summary>
