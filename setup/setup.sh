@@ -135,7 +135,7 @@ install_hint() {
   local ids
   ids=" $(sed -n 's/^ID\(_LIKE\)\{0,1\}=//p' /etc/os-release 2>/dev/null | tr -d '"' | tr '\n' ' ') "
   case "$ids" in
-    *" ubuntu "* | *" debian "*) say "Install it with: sudo apt install $1" ;;
+    *" ubuntu "* | *" debian "*) say "Install it with: sudo apt update && sudo apt install $1" ;;
     *" fedora "* | *" rhel "*) say "Install it with: sudo dnf install $2" ;;
     *" arch "*) say "Install it with: sudo pacman -S $3" ;;
     *) say "Install it with your package manager. Ubuntu/Debian: $1. Fedora: $2. Arch: $3." ;;
@@ -389,7 +389,7 @@ install_node() {
   if have_space 400000000 && download "node.$OS" "$archive" "Node.js $want"; then
     # Only bin/node is needed. The rest of the archive has symlinks that exFAT cannot store.
     if mkdir -p "$new/unpacked" "$new/node/bin" &&
-      tar -xf "$archive" -C "$new/unpacked" --no-same-owner "$inner" &&
+      tar -xmf "$archive" -C "$new/unpacked" --no-same-owner "$inner" &&
       mv "$new/unpacked/$inner" "$new/node/bin/node"; then
       chmod +x "$new/node/bin/node" 2>/dev/null
       rm -f "$archive"
