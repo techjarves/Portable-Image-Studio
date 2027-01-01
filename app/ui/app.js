@@ -465,6 +465,9 @@ function useModel(item) {
   ask(`Switch to ${item.name}?`, state.job ? `The picture being made is finished first. Your next one unloads ${old.name} and loads ${item.name}.` : `This unloads ${old.name} and loads ${item.name}. It takes a few seconds.`, 'Not now', 'Switch', change)
 }
 const licence = item => item.custom ? 'Check the license that came with this file.' : make('span', {}, make('b', { textContent: item.commercial ? 'Commercial use allowed. ' : 'Non-commercial use only. ' }), make('a', { href: item.licenseUrl, target: '_blank', rel: 'noreferrer', textContent: item.license }))
+// The download and the memory a model takes while it works are different numbers, so each has its own line.
+const facts = item => make('dl', { className: 'facts' }, ...[['Download', item.size && gigabytes(item.size)], ['New picture', item.needs && `${item.needs.picture} GB memory`], ['Photo edit', item.needs && (item.needs.edit ? `${item.needs.edit} GB memory` : 'Not possible')]]
+  .filter(([, value]) => value).map(([name, value]) => make('div', {}, make('dt', { textContent: item.custom ? 'Size' : name }), make('dd', { textContent: value }))))
 const FITS = { best: 'Recommended', good: 'Works well', could: 'Could work', no: 'Not a fit' }
 const LOGOS = { 'qwen-image-2.1': 'qwen', 'flux2-klein-4b': 'flux', 'flux2-klein-4b-small': 'flux', 'z-image-turbo': 'alibaba' }
 const logoFile = item => `logos/${LOGOS[item.id] || 'own'}.svg`
@@ -494,7 +497,7 @@ function drawModels() {
         action.lastChild.id = 'power'
       }
       else button('Use this', () => useModel(item))
-      return make('article', { className: 'model panel' }, make('div', { className: 'face' }, logo(item), make('span', { className: 'weight', textContent: item.size ? `Size ${gigabytes(item.size)}` : '' })), make('h3', { textContent: item.name }, ...(item.fit ? [make('span', { className: `tip ${item.fit.level}`, textContent: FITS[item.fit.level] })] : [])), make('p', { textContent: item.summary }), make('p', { className: 'rule' }, licence(item)), ...(item.fit?.note ? [make('p', { className: 'rule', textContent: item.fit.note })] : []), action)
+      return make('article', { className: 'model panel' }, make('div', { className: 'face' }, logo(item), ...(item.fit ? [make('span', { className: `tip ${item.fit.level}`, textContent: FITS[item.fit.level] })] : [])), make('h3', { textContent: item.name }), make('p', { className: 'gist', textContent: item.summary }), facts(item), make('p', { className: 'rule' }, licence(item)), ...(item.fit?.note ? [make('p', { className: 'rule', textContent: item.fit.note })] : []), action)
     }))
     if (focus) [...document.querySelectorAll('[data-focus]')].find(node => node.dataset.focus === focus)?.focus()
   }

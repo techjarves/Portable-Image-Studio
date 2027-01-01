@@ -47,7 +47,9 @@ export function publicModel(model) {
   const files = model.custom ? [] : fileList(model)
   return {
     id: model.id, name: model.name, summary: model.summary, license: model.license, commercial: model.commercial,
-    licenseUrl: model.licenseUrl, custom: !!model.custom, canEdit: model.canEdit, maxPhotos: model.maxPhotos || 0,
+    licenseUrl: model.licenseUrl, custom: !!model.custom, canEdit: model.canEdit,
+    // The most memory a new picture and a photo edit take, in GB.
+    needs: model.memory && { picture: Math.floor(model.memory.run * 10) / 10, edit: model.canEdit ? Math.floor(model.memory.most * 10) / 10 : null }, maxPhotos: model.maxPhotos || 0,
     baseSize: model.baseSize, multiple: model.multiple, defaultMode: model.defaultMode,
     modes: model.modes.map(({ id, name, steps }) => ({ id, name, steps })),
     size: model.custom ? Math.max(0, sizeOf(model.checkpoint)) : files.reduce((sum, file) => sum + file.size, 0),
