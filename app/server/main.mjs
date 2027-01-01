@@ -3,7 +3,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
-import { OS, ROOT, UI } from './paths.mjs'
+import { OS, ROOT, UI, driveProblem } from './paths.mjs'
 import * as engine from './engine.mjs'
 import * as gallery from './gallery.mjs'
 import * as machine from './machine.mjs'
@@ -110,8 +110,9 @@ const server = http.createServer(async (req, res) => {
     if (!file.startsWith(UI + path.sep)) return json(res, 404, { error: 'Not found' })
     sendFile(req, res, file, pathname.startsWith('/fonts/') ? 'max-age=604800' : 'no-cache')
   } catch (error) {
-    if (!res.headersSent) json(res, error.status || 500, { error: error.status ? error.message : 'Something went wrong.' })
-    if (!error.status) console.error(error)
+    const drive = driveProblem(error)
+    if (!res.headersSent) json(res, error.status || (drive ? 507 : 500), { error: error.status ? error.message : drive || 'Something went wrong.' })
+    if (!error.status) console.error(drive || error)
   }
 })
 

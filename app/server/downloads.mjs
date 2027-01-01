@@ -4,6 +4,7 @@ import http from 'node:http'
 import https from 'node:https'
 import path from 'node:path'
 import { once } from 'node:events'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { MODELS } from './paths.mjs'
 import { missingFiles } from './models.mjs'
 
@@ -25,7 +26,7 @@ export async function startDownload(model, changed) {
   const disk = fs.statfsSync(MODELS)
   const free = disk.bavail * disk.bsize
   if (free < needed + 5e8) {
-    throw Object.assign(new Error(`This needs ${(needed / 1e9).toFixed(1)} GB of free space, and the drive has ${(free / 1e9).toFixed(1)} GB.`), { status: 507 })
+    throw Object.assign(new Error(`This needs ${((needed + 5e8) / 1e9).toFixed(1)} GB of free space, and the drive has ${(free / 1e9).toFixed(1)} GB.`), { status: 507 })
   }
 
   const controller = new AbortController()
@@ -71,9 +72,12 @@ async function request(url, options, hops = 5) {
 async function fetchFile(file, signal, progress, phase) {
   const part = `${file.path}.part`
   fs.mkdirSync(path.dirname(file.path), { recursive: true })
-  for (let attempt = 1; ; attempt++) {
+  // A weak connection may drop many times in a large file, so only tries that bring nothing new are counted.
+  // Starting a file over costs the person's data, so that happens once.
+  for (let attempt = 1, startedOver = 0; ; attempt++) {
+    let start = 0, have = 0
     try {
-      let have = fs.existsSync(part) ? fs.statSync(part).size : 0
+      have = fs.existsSync(part) ? fs.statSync(part).size : 0
       if (have > file.size) { fs.rmSync(part); have = 0 }
       const hash = crypto.createHash('sha256')
       if (have) {
@@ -81,6 +85,7 @@ async function fetchFile(file, signal, progress, phase) {
         let checked = 0
         for await (const chunk of fs.createReadStream(part, { signal, highWaterMark: 4 << 20 })) { hash.update(chunk); checked += chunk.length; progress(checked) }
       }
+      start = have
       phase('downloading')
       progress(have)
       if (have < file.size) {
@@ -88,8 +93,8 @@ async function fetchFile(file, signal, progress, phase) {
         const stall = new AbortController()
         let timer = setTimeout(() => stall.abort(), 60000)
         const response = await request(file.url, { signal: AbortSignal.any([signal, stall.signal]), headers: have ? { Range: `bytes=${have}-` } : {} })
-        if (![200, 206].includes(response.statusCode)) { response.destroy(); clearTimeout(timer); throw new Error(`The download site answered with error ${response.statusCode}.`) }
-        if (have && response.statusCode !== 206) { fs.rmSync(part); response.destroy(); clearTimeout(timer); continue }
+        if (![200, 206].includes(response.statusCode)) { response.destroy(); clearTimeout(timer); throw Object.assign(new Error('The download site has a problem'), { plain: `The download site answered with error ${response.statusCode}. Try again later.` }) }
+        if (have && response.statusCode !== 206) { fs.rmSync(part); startedOver++; response.destroy(); clearTimeout(timer); continue }
         const out = fs.createWriteStream(part, { flags: 'a' })
         const failed = new Promise((_, reject) => out.once('error', reject))
         failed.catch(() => {})
@@ -108,13 +113,15 @@ async function fetchFile(file, signal, progress, phase) {
         }
       }
       if (have !== file.size) throw new Error('The connection closed early.')
-      if (hash.digest('hex') !== file.sha256) { fs.rmSync(part); throw new Error(`${file.name} arrived damaged.`) }
+      if (hash.digest('hex') !== file.sha256) { fs.rmSync(part); startedOver++; throw Object.assign(new Error(`${file.name} arrived damaged.`), { plain: 'A file arrived damaged and was removed. Try the download again.' }) }
       fs.renameSync(part, file.path)
       return
     } catch (error) {
       if (signal.aborted) throw Object.assign(new Error('Download stopped.'), { cancelled: true })
-      if (error.code === 'ENOSPC' || attempt >= 5) throw error
-      await new Promise(resolve => setTimeout(resolve, retry.wait * attempt))
+      if (!error.plain && have - start >= 1e6) attempt = 0
+      if (error.code === 'ENOSPC' || attempt >= 5 || startedOver >= 2) throw error
+      phase('waiting')
+      await sleep(retry.wait * Math.max(1, attempt), undefined, { signal }).catch(() => {})
     }
   }
 }

@@ -16,10 +16,20 @@ export function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return fallback }
 }
 
-// Write beside the target and rename, so pulling the drive out never leaves half a file.
-export function writeJson(file, value) {
+// Write beside the target and rename, so a full or unplugged drive never leaves half a file.
+export function writeWhole(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   const temp = `${file}.tmp`
-  fs.writeFileSync(temp, JSON.stringify(value, null, 2))
-  fs.renameSync(temp, file)
+  try { fs.writeFileSync(temp, data); fs.renameSync(temp, file) } catch (error) {
+    try { fs.rmSync(temp, { force: true }) } catch { /* the drive is gone */ }
+    throw error
+  }
+}
+export const writeJson = (file, value) => writeWhole(file, JSON.stringify(value, null, 2))
+
+// What to tell the person when the drive, and not the app, is the problem.
+export function driveProblem(error) {
+  if (error.code === 'ENOSPC' || error.code === 'EDQUOT') return 'The drive is full. Free some space, then try again.'
+  if (['EROFS', 'EACCES', 'EPERM', 'EIO', 'ENXIO', 'ENODEV', 'ENOENT'].includes(error.code) && error.path) return 'The app cannot write to its drive. Check that it is connected and not locked.'
+  return ''
 }

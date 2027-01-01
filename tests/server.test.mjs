@@ -47,6 +47,25 @@ test('a download that drops continues where it stopped', async () => {
   assert.ok(!fs.existsSync(`${saved('drops')}.part`))
 })
 
+test('a weak connection that keeps dropping still finishes', async () => {
+  const { startDownload, retry } = await load('downloads.mjs')
+  retry.wait = 5
+  requests = []
+  const big = crypto.randomBytes(9_000_000), weak = http.createServer((req, res) => {
+    requests.push(1)
+    const from = Number(/bytes=(\d+)-/.exec(req.headers.range)?.[1] || 0)
+    res.writeHead(from ? 206 : 200, { 'Content-Length': big.length - from })
+    if (big.length - from <= 1_100_000) return res.end(big.subarray(from))
+    res.write(big.subarray(from, from + 1_100_000), () => setTimeout(() => res.destroy(), 30))
+  })
+  await new Promise(resolve => weak.listen(0, '127.0.0.1', resolve))
+  try {
+    await startDownload({ id: 'weak', files: [{ name: 'model.bin', url: `http://127.0.0.1:${weak.address().port}/`, size: big.length, sha256: crypto.createHash('sha256').update(big).digest('hex') }] }, () => {})
+  } finally { weak.closeAllConnections(); weak.close() }
+  assert.deepEqual(fs.readFileSync(saved('weak')), big)
+  assert.ok(requests.length > 5)
+})
+
 test('a server without resume support restarts the file', async () => {
   const { startDownload } = await load('downloads.mjs')
   fs.mkdirSync(path.dirname(saved('restart')), { recursive: true })
@@ -81,9 +100,22 @@ test('a damaged file is never installed', { timeout: 60000 }, async () => {
   const { retry } = await load('downloads.mjs')
   retry.wait = 20
   const { startDownload } = await load('downloads.mjs')
+  requests = []
   await assert.rejects(startDownload(model('damaged', '/file', '0'.repeat(64)), () => {}), /damaged/)
+  assert.equal(requests.length, 2)
   assert.ok(!fs.existsSync(saved('damaged')))
   assert.ok(!fs.existsSync(`${saved('damaged')}.part`))
+})
+
+test('a full drive leaves nothing half saved and is explained', async () => {
+  const gallery = await load('gallery.mjs'), { driveProblem } = await load('paths.mjs')
+  const before = fs.existsSync(path.join(root, 'outputs')) ? fs.readdirSync(path.join(root, 'outputs')) : []
+  const write = fs.writeFileSync
+  // The picture fits and its details do not.
+  fs.writeFileSync = (file, ...rest) => { if (String(file).includes('.json')) throw Object.assign(new Error('full'), { code: 'ENOSPC', path: file }); return write(file, ...rest) }
+  try { assert.throws(() => gallery.saveImage(Buffer.from('x'), { seed: 99 }), error => /drive is full/.test(driveProblem(error))) } finally { fs.writeFileSync = write }
+  assert.deepEqual(fs.readdirSync(path.join(root, 'outputs')), before)
+  assert.equal(driveProblem(Object.assign(new Error('no network'), { code: 'ENOTFOUND' })), '')
 })
 
 test('pictures can be saved, deleted and restored, and nothing else can be reached', async () => {

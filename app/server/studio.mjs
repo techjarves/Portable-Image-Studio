@@ -1,7 +1,7 @@
 // The app's state: the queue, the current picture, and what the page is told about them.
 import crypto from 'node:crypto'
 import path from 'node:path'
-import { DATA, OS, OUTPUTS, ROOT, readJson, writeJson } from './paths.mjs'
+import { DATA, OS, OUTPUTS, ROOT, driveProblem, readJson, writeJson } from './paths.mjs'
 import * as machine from './machine.mjs'
 import * as engine from './engine.mjs'
 import * as gallery from './gallery.mjs'
@@ -95,7 +95,8 @@ export function subscribe(listener) {
 export function updateSettings(patch) {
   if (['system', 'light', 'dark'].includes(patch.theme)) settings.theme = patch.theme
   if (typeof patch.modelId === 'string' && findModel(patch.modelId)) { settings.modelId = patch.modelId; settings.chosenOn = here(); resting = false }
-  writeJson(settingsFile, settings)
+  // On a full drive the choice still counts until the app closes.
+  try { writeJson(settingsFile, settings) } catch (error) { console.error(driveProblem(error) || error) }
   preload()
   changed()
 }
@@ -106,8 +107,9 @@ function setPicturesFolder(dir) {
   if (folder && path.basename(folder) === 'deleted') fail('That folder is for deleted pictures. Choose another one.')
   if (folder) gallery.checkFolder(path.resolve(ROOT, folder))
   const earlier = [...new Set([...(old.earlier || []), old.folder])].filter(item => item && item !== folder)
-  settings.pictures = { ...settings.pictures, [OS]: { folder, earlier } }
-  writeJson(settingsFile, settings)
+  const before = settings.pictures
+  settings.pictures = { ...before, [OS]: { folder, earlier } }
+  try { writeJson(settingsFile, settings) } catch (error) { settings.pictures = before; throw error }
   applyFolders()
   changed()
 }
@@ -211,7 +213,7 @@ async function run() {
     if (!error.cancelled) {
       console.error(error.message)
       // A model that fails to load ahead of time is reported when a picture is asked for.
-      if (job.kind !== 'load') notice = { kind: 'error', code: error.code || 'engine', message: error.code && error.message.length < 300 ? error.message : engine.explain(error.message).message }
+      if (job.kind !== 'load') notice = { kind: 'error', code: error.code || 'engine', message: driveProblem(error) || (/^[a-z]+$/.test(error.code) && error.message.length < 300 ? error.message : engine.explain(error.message).message) }
     }
   } finally {
     active = null
@@ -244,8 +246,29 @@ async function makePicture(job, signal) {
     changed()
   })
   machine.recordTiming(key, ms)
-  const image = gallery.saveImage(png, { ...details, seed, photoCount: photos.length, modelId: job.model.id, modelName: job.model.name, ms })
-  send('image', image)
+  keepPicture(png, { ...details, seed, photoCount: photos.length, modelId: job.model.id, modelName: job.model.name, ms })
+}
+
+// A finished picture that cannot be saved waits in memory and is saved as soon as the drive has room again.
+const unsaved = []
+export const waiting = { ms: 3000 }
+function savePicture({ png, details }) { send('image', gallery.saveImage(png, details)) }
+function keepPicture(png, details) {
+  try { savePicture({ png, details }) } catch (error) {
+    if (!driveProblem(error)) throw error
+    unsaved.push({ png, details })
+    const problem = error.code === 'ENOSPC' ? 'The drive is full' : 'The app cannot write to its drive'
+    notice = { kind: 'error', code: 'unsaved', message: `${problem}, so your picture is not saved yet. Keep the app open: it is saved as soon as there is room.` }
+    changed()
+    if (unsaved.length === 1) setTimeout(saveWaiting, waiting.ms)
+  }
+}
+function saveWaiting() {
+  try {
+    while (unsaved.length) { savePicture(unsaved[0]); unsaved.shift() }
+    if (notice?.code === 'unsaved') notice = null
+    changed()
+  } catch { setTimeout(saveWaiting, waiting.ms) }
 }
 
 export async function download(modelId) {
@@ -254,7 +277,7 @@ export async function download(modelId) {
   await new Promise((resolve, reject) => {
     startDownload(model, () => { resolve(); changed() }).then(resolve, error => {
       reject(error)
-      if (!error.cancelled) notice = { kind: 'error', code: 'download', message: error.code === 'ENOSPC' ? 'The drive is full.' : `The download stopped. ${error.status ? error.message : 'Check the internet connection, then continue where it left off.'}` }
+      if (!error.cancelled) notice = { kind: 'error', code: 'download', message: driveProblem(error) || `The download stopped. ${error.status ? error.message : error.plain || 'Check the internet connection, then continue where it left off.'}` }
     }).finally(async () => { await refreshModels(); preload(); changed() })
   })
 }

@@ -392,7 +392,7 @@ function tick() {
     }
   } else if (download) {
     part = download.done / download.total
-    stage = download.phase === 'checking' ? 'Checking the download' : 'Downloading'
+    stage = { checking: 'Checking the download', waiting: 'Connection lost. Trying again' }[download.phase] || 'Downloading'
     detail = `, ${percent(part)}${download.rate > 1e5 && download.phase !== 'checking' ? `, about ${spoken((download.total - download.done) / download.rate)} left` : ''}`
   } else if (loading) {
     part = loading.part
@@ -521,7 +521,7 @@ function drawModels() {
     const checking = download.phase === 'checking', moving = !checking && download.rate > 1e4
     $('done').textContent = percent(download.done / download.total)
     $('speed').textContent = moving ? `${(download.rate / 1e6).toFixed(download.rate < 1e7 ? 1 : 0)} MB/s` : ''
-    $('amount').textContent = checking ? 'Checking what is already here' : `${amount(download.done)} of ${gigabytes(download.total)}${download.rate > 1e5 ? `, about ${spoken((download.total - download.done) / download.rate)} left` : ''}`
+    $('amount').textContent = checking ? 'Checking what is already here' : download.phase === 'waiting' ? `Connection lost at ${amount(download.done)}. Trying again` : `${amount(download.done)} of ${gigabytes(download.total)}${download.rate > 1e5 ? `, about ${spoken((download.total - download.done) / download.rate)} left` : ''}`
   }
 }
 
@@ -884,7 +884,7 @@ function connect() {
     if (notice && JSON.stringify(notice) !== JSON.stringify(before?.notice)) {
       // Old news after a refresh, so it only shows when it has just happened.
       if (notice.kind === 'tuned') before && showToast(7000, `Fastest settings saved: ${spoken(notice.ms / 1000)} a picture.`); else { if (body.dataset.page !== 'words') setPage('words'); showNotice(notice.message) }
-    }
+    } else if (before?.notice && !notice && !$('notice').hidden) showNotice('')
     // A stopped picture leaves its unfinished preview behind.
     if (before?.job && !state.job && activePreview && !arriving) { activePreview = null; drawNew() }
   })

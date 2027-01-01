@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { DATA, OUTPUTS, readJson, writeJson } from './paths.mjs'
+import { DATA, OUTPUTS, readJson, writeJson, writeWhole } from './paths.mjs'
 
 const THUMBS = path.join(DATA, 'thumbs')
 const VALID = /^[0-9]{8}-[0-9]{6}-[0-9]+(-[0-9]+)?\.png$/
@@ -49,9 +49,8 @@ export function saveImage(buffer, details) {
   const saved = { ...details, created: now.toISOString() }
   const write = dir => {
     const file = path.join(dir, name)
-    fs.writeFileSync(`${file}.tmp`, buffer)
-    fs.renameSync(`${file}.tmp`, file)
-    writeJson(sidecar(file), saved)
+    writeWhole(file, buffer)
+    try { writeJson(sidecar(file), saved) } catch (error) { fs.rmSync(file, { force: true }); throw error }
   }
   // A full or unplugged drive must not cost a finished picture.
   const dir = saveFolder()
@@ -64,8 +63,7 @@ export function saveThumb(name, data) {
   const file = thumbPath(name)
   const match = /^data:image\/(?:webp|png);base64,([A-Za-z0-9+/=]+)$/.exec(data || '')
   if (!file || !match || match[1].length > 400000 || !folderOf(name)) return
-  fs.mkdirSync(THUMBS, { recursive: true })
-  fs.writeFileSync(file, Buffer.from(match[1], 'base64'))
+  writeWhole(file, Buffer.from(match[1], 'base64'))
 }
 
 // Deleting moves the picture to `deleted` inside its own folder, so it can be undone.
