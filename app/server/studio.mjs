@@ -9,7 +9,7 @@ import * as engine from './engine.mjs'
 import * as gallery from './gallery.mjs'
 import { chooseFile, chooseFolder } from './picker.mjs'
 import { CUSTOM, allModels, copyingModel, findModel, linked, publicModel } from './models.mjs'
-import { inspectFile } from './modelfile.mjs'
+import { KINDS, inspectFile } from './modelfile.mjs'
 import { checkLink } from './links.mjs'
 import { LORAS, copyingLora, listLoras, loraFits } from './loras.mjs'
 import { advise } from './fit.mjs'
@@ -69,7 +69,7 @@ export async function refreshModels() {
   loras = readLoras()
 }
 // Every LoRA with the models it fits: true, false, or null when only trying can tell.
-const readLoras = () => listLoras().map(({ family, ...lora }) => ({ ...lora, fits: Object.fromEntries(allModels().map(model => [model.id, loraFits({ family }, model)])) }))
+const readLoras = () => listLoras().map(({ family, ...lora }) => ({ ...lora, made: KINDS[family] || (family === 'sd' ? 'Stable Diffusion' : null), fits: Object.fromEntries(allModels().map(model => [model.id, loraFits({ family }, model)])) }))
 const ownModels = list => list.filter(model => model.custom)
 // The Models screen asks this while it is open, so a file put in or taken out shows up by itself.
 export async function lookForModels() {

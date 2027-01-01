@@ -166,7 +166,7 @@ Flat. Cards differ from the page by color and a 1px line (`0 0 0 1px var(--field
 - **Picture card:** the picture fills the card, with its words at the bottom over a dark fade. Cards beside the middle one are 80% of its size and dimmed.
 - **Model button:** logo, name and an unload button in one pill at the top right of the home screen. A ring fills around the logo while the model loads. Unloading asks first.
 - **Setup page:** one card over the glow of a sample picture. Each step says what will happen, what is happening or what has happened: Install it, Installing…, Installed.
-- **Models screen:** it always lists every model, with one open beside the list: the recommended one before the first download, then the downloaded one in use.
+- **Models screen:** it always lists every model, with one open beside the list: the recommended one before the first download, then the downloaded one in use. A second tab lists the LoRA files the same way, and one Add button at the top right adds to the tab that is open.
 - **Model card:** choosing, loading and unloading a model all happen on its card, which stays open. The button shows the loading percentage. Only the back button leaves the screen.
 - **Back button:** a round arrow at the top left of every screen except home. It returns to the screen before.
 - **Tips:** on the first visit, the screen goes dark except for one part, with a small card beside it. **Skip** ends them for good.

@@ -54,11 +54,11 @@ The first picture after starting takes longer: 152 seconds with Qwen and 63 with
 - **Qwen Image 2.1** uses the Qwen Research License, which does not allow commercial use. The files are a community version ([chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized)) with reduced content filtering. You are responsible for what you make with it.
 - Qwen also has a **Fine** quality with 8 steps instead of 4. It took 58 seconds in an earlier test on the same Mac.
 - FLUX.2 klein 4B and Z-Image share one 2.5 GB file, so the second of the two is a smaller download.
-- **Your own model:** add an all-in-one Stable Diffusion 1.5, 2 or XL file (`.safetensors` or `.gguf`), such as `dreamshaper_8.safetensors`. Models split into several files do not work. On the Models screen:
-  - **Use a file** uses a model that is already on your computer, without copying it. It stays where it is, so it does not travel with this folder.
-  - **From a link** downloads a file. The app first checks that the link leads to a model it can use. Sites that ask you to sign in do not work here; download the file in your browser instead.
-  - Or put the file in `models/custom` yourself. It travels with the folder. A `.ckpt` file works only this way, and it cannot be checked, so use one only from a source you trust.
-- **LoRA files** give a model a new style or character. Add one in the same ways, or put the `.safetensors` file in `models/loras` (**Use a file** copies a LoRA there). Then choose it with the **LoRA** button under your description. The app offers a LoRA only for the models it was made for.
+- **Your own model:** add an all-in-one Stable Diffusion 1.5, 2 or XL file (`.safetensors` or `.gguf`), such as `dreamshaper_8.safetensors`. Models split into several files do not work. On the Models screen, press **Add**:
+  - **Choose a file** uses a model that is already on your computer, without copying it. It stays where it is, so it does not travel with this folder.
+  - **Paste a link** downloads a file, for example from Hugging Face or Civitai. The link has to lead to the `.safetensors` or `.gguf` file itself. The app first checks that the link leads to a model it can use. Sites that ask you to sign in do not work here; download the file in your browser instead.
+  - **Open the folder** shows `models/custom`, where you can put the file yourself. It travels with the folder. A `.ckpt` file works only this way, and it cannot be checked, so use one only from a source you trust.
+- **LoRA files** give a model a new style or character. Open the **LoRAs** tab on the Models screen and press **Add**. The `.safetensors` file is saved in `models/loras`. Press **Use this** there, or choose it with the **LoRA** button under your description. The app offers a LoRA only for the models it was made for.
 
 </details>
 
@@ -100,7 +100,7 @@ Keep the terminal window open while you use the app. Close it to stop.
 
 The app works this out for you. The **Models** screen marks one model as **Recommended**, and shows the size, memory and license of each before you download.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/models-dark.webp"><img src="images/models-light.webp" alt="The Models screen with four models and facts about Qwen Image 2.1"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/models-dark.webp"><img src="images/models-light.webp" alt="The Models screen with the Models and LoRAs tabs, five models and facts about Qwen Image 2.1"></picture>
 
 | Computer | Recommended |
 |---|---|

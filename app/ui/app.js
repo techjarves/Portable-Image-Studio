@@ -85,7 +85,7 @@ function setPage(page) {
   $('where').textContent = { all: 'Library', models: 'Models', settings: 'Settings' }[page] || ''
   if (body.dataset.view !== 'write') setView('write')
   if (page === 'words') { fit(); focusPrompt() } else $('back').focus()
-  if (page === 'models') { viewed = state.download?.modelId || null; drawModels() }
+  if (page === 'models') { viewed = state.download?.modelId || null; setKind('models') }
   if (page === 'all') {
     // Coming back shows the same pictures at the same place.
     if (!returning) { $('find').value = ''; allTop = 0 }
@@ -486,8 +486,8 @@ function ask(title, text, no, yes, run) {
 const loadedModel = () => state.models.find(item => item.id === state.loaded)
 const askUnload = () => ask(`Unload ${(loadedModel() || model()).name}?`, 'This frees the memory it uses. Your next picture will load it again first.', 'Keep it', 'Unload', () => post('unload'))
 // The app keeps one model in memory, so choosing another one unloads the first. Its card stays open and shows the loading.
-function useModel(item) {
-  const old = loadedModel(), change = async () => { viewed = item.id; await post('settings', { modelId: item.id }) }
+function useModel(item, then = () => {}) {
+  const old = loadedModel(), change = async () => { viewed = item.id; await post('settings', { modelId: item.id }); then() }
   if (!old || old.id === item.id) return change()
   ask(`Switch to ${item.name}?`, state.job ? `The picture being made is finished first. Your next one unloads ${old.name} and loads ${item.name}.` : `This unloads ${old.name} and loads ${item.name}. It takes a few seconds.`, 'Not now', 'Switch', change)
 }
@@ -501,6 +501,49 @@ const LOGOS = { 'qwen-image-2.1': 'qwen', 'flux2-klein-4b': 'flux', 'flux2-klein
 const logoFile = item => `logos/${LOGOS[item.id] || 'own'}.svg`
 const logo = item => make('span', { className: 'logo' }, make('img', { src: logoFile(item), alt: '' }))
 let modelsKey = '', viewed = null
+// The Models screen shows the models or the LoRA files, each as a list with one open beside it.
+let kind = 'models', viewedLora = null
+function setKind(next) {
+  kind = next
+  for (const button of document.querySelectorAll('[data-kind]')) button.setAttribute('aria-pressed', button.dataset.kind === kind)
+  drawModels()
+}
+const entry = (focus, open, run, logo, name, note, size) => {
+  const row = make('button', { type: 'button', className: 'entry', onclick: run }, logo, make('span', { className: 'who' }, make('b', { textContent: name }), note), make('span', { className: 'size', textContent: size }))
+  row.dataset.focus = `pick ${focus}`
+  row.setAttribute('aria-expanded', open)
+  if (open) row.setAttribute('aria-controls', 'model-card')
+  return row
+}
+const loraLogo = () => make('span', { className: 'logo' }, make('img', { src: 'logos/lora.svg', alt: '' }))
+function chooseLora(file) { form.lora = file; saveDraft(); drawLora(); drawModels() }
+function loraCard(lora) {
+  const known = state.models.filter(item => lora.fits[item.id]), ready = known.find(item => item.installed), using = usedLora() === lora
+  const row = (name, value) => make('div', {}, make('dt', { textContent: name }), make('dd', { className: 'wide', textContent: value }))
+  const words = make('div', { className: 'words' }), action = make('div', { className: 'do' })
+  const say = (text, style = 'rule') => words.append(make('p', { className: style, textContent: text }))
+  const button = (label, run, style = 'go') => { const node = make('button', { type: 'button', className: style, textContent: label, onclick: guard(run) }); node.dataset.focus = lora.file; action.append(node) }
+  if (using) { say('Used for your next pictures.'); button('Stop using', () => chooseLora(''), 'line') }
+  else if (fitsModel(lora)) { say('Check the license that came with this file.'); button('Use this', () => chooseLora(lora.file)) }
+  else if (ready) { say(`It does not work with ${model().name}, which you use now.`); button(`Use with ${ready.name}`, () => useModel(ready, () => chooseLora(lora.file))) }
+  else if (known.length) { say(`Download ${known[0].name} first.`); button('See model', () => { viewed = known[0].id; setKind('models') }) }
+  else say(lora.made ? `Add a ${lora.made} model first.` : 'None of the models here can use this file.', 'bad')
+  return make('article', { className: 'model panel', id: 'model-card' }, make('div', { className: 'face' }, loraLogo()), make('h3', { textContent: lora.name }), make('p', { className: 'gist', textContent: 'A LoRA that adds a style or character.' }),
+    make('dl', { className: 'facts' }, row('Works with', known.map(item => item.name).join(', ') || (lora.made ? `${lora.made} models` : Object.values(lora.fits).includes(null) ? 'Not known. Try it.' : 'No model here')), row('Size', amount(lora.size)), ...(using ? [row('Strength', `${Math.round(form.strength * 100)}%`)] : [])),
+    make('p', { className: 'rule tell', textContent: 'Some LoRAs need a special word in your description. Check the page you got it from.' }), make('div', { className: 'foot' }, words, action))
+}
+function drawLoras() {
+  const { loras } = state, shown = loras.find(lora => lora.file === viewedLora) || usedLora() || loras[0]
+  if (!shown) {
+    $('models').replaceChildren(make('div', { className: 'none' }, make('h3', { textContent: 'No LoRAs yet' }), make('p', { textContent: 'A LoRA is a small file that gives your pictures a style or character. Add one, then choose it under your description.' }), make('button', { type: 'button', className: 'line', textContent: 'Add a LoRA', onclick: openAdd })))
+    return
+  }
+  $('models').style.setProperty('--count', loras.length)
+  $('models').replaceChildren(...loras.flatMap(lora => {
+    const row = entry(lora.file, lora === shown, () => { viewedLora = lora.file; drawModels() }, loraLogo(), lora.name, make('small', { textContent: usedLora() === lora ? 'In use' : fitsModel(lora) ? '' : `Not for ${model().name}` }), amount(lora.size))
+    return lora === shown ? [row, loraCard(lora)] : [row]
+  }))
+}
 // The card about one model: what it is good at, what it takes, and the one thing to do with it.
 function modelCard(item) {
   const { download } = state, action = make('div', { className: 'do' }), words = make('div', { className: 'words' }, make('p', { className: 'rule' }, licence(item)), ...(item.fit?.note ? [make('p', { className: 'rule', textContent: item.fit.note })] : []))
@@ -530,19 +573,17 @@ function drawModels() {
   const named = id => models.find(item => item.id === id), chosen = named(state.settings.modelId)
   // The list opens on the downloaded model in use, or on the recommended one before the first download, until another one is tapped.
   const shown = named(viewed) || (chosen?.installed ? chosen : models.find(item => item.installed)) || models.find(best) || chosen || models[0]
-  const key = JSON.stringify([models, state.settings.modelId, download?.modelId, download?.phase, !!download, loaded, loading?.modelId, shown?.id])
+  const key = JSON.stringify([kind, ...(kind === 'loras' ? [state.loras, viewedLora, form.lora, form.strength] : []), models, state.settings.modelId, download?.modelId, download?.phase, !!download, loaded, loading?.modelId, shown?.id])
   if (key !== modelsKey) {
     modelsKey = key
     const focus = document.activeElement?.dataset?.focus
+    $('model-count').textContent = models.length
+    $('lora-count').textContent = state.loras.length || ''
     $('models').style.setProperty('--count', models.length)
-    $('models').replaceChildren(...models.flatMap(item => {
+    if (kind === 'loras') drawLoras()
+    else $('models').replaceChildren(...models.flatMap(item => {
       const open = item === shown, getting = download?.modelId === item.id
-      const row = make('button', { type: 'button', className: 'entry', onclick: () => { viewed = item.id; drawModels() } }, logo(item),
-        make('span', { className: 'who' }, make('b', { textContent: item.name }), make('small', { id: getting ? 'got-part' : '', textContent: getting ? 'Downloading' : loading?.modelId === item.id ? 'Loading' : loaded === item.id ? 'Loaded now' : !item.installed && item.have ? 'Download paused' : best(item) ? 'Recommended' : item.custom ? 'Your own file' : '' })),
-        make('span', { className: 'size', textContent: item.size ? gigabytes(item.size) : '' }))
-      row.dataset.focus = `pick ${item.id}`
-      row.setAttribute('aria-expanded', open)
-      if (open) row.setAttribute('aria-controls', 'model-card')
+      const row = entry(item.id, open, () => { viewed = item.id; drawModels() }, logo(item), item.name, make('small', { id: getting ? 'got-part' : '', textContent: getting ? 'Downloading' : loading?.modelId === item.id ? 'Loading' : loaded === item.id ? 'Loaded now' : !item.installed && item.have ? 'Download paused' : best(item) ? 'Recommended' : item.custom ? 'Your own file' : '' }), item.size ? gigabytes(item.size) : '')
       return open ? [row, modelCard(item)] : [row]
     }))
     if (focus) [...document.querySelectorAll('[data-focus]')].find(node => node.dataset.focus === focus)?.focus()
@@ -849,18 +890,36 @@ $('tune').onclick = guard(async () => { await post('tune', { modelId: model().id
 const say = action => async () => { try { await action() } catch (error) { showToast(7000, error.message) } }
 $('open-folder').onclick = say(() => post('open-pictures'))
 const openFolder = route => say(async () => { await post(`${route}/open-folder`); wentTo = route; cameBack = false })
-$('open-models').onclick = openFolder('models')
-$('open-loras').onclick = openFolder('loras')
+function openAdd() {
+  const lora = kind === 'loras'
+  $('add-title').textContent = lora ? 'Add a LoRA' : 'Add a model'
+  $('add-text').textContent = lora ? 'A .safetensors file made for the model you use.' : 'A Stable Diffusion file, such as dreamshaper_8.safetensors.'
+  $('add-from').textContent = `From Hugging Face or Civitai, to a ${lora ? '.safetensors' : '.safetensors or .gguf'} file`
+  $('add-how').textContent = lora ? 'Copied into the app' : 'Used from where it is, without copying'
+  $('add-box').showModal()
+}
+$('add').onclick = openAdd
+$('add-close').onclick = () => $('add-box').close()
+$('add-box').onclick = event => { if (event.target === $('add-box')) $('add-box').close() }
+for (const button of document.querySelectorAll('[data-kind]')) button.onclick = () => setKind(button.dataset.kind)
+$('add-folder').onclick = () => { $('add-box').close(); openFolder(kind)() }
 $('add-file').onclick = say(async () => {
-  const button = $('add-file')
-  button.disabled = true; button.textContent = 'Choose in the window'
-  try { if ((await post('models/add-file')).name) await lookForFiles() } finally { button.disabled = false; button.textContent = 'Use a file' }
+  $('add-box').close()
+  showToast(7000, 'Choose the file in the window that opens.')
+  if ((await post('models/add-file')).name) await lookForFiles()
+  else $('toast').hidden = true
 })
 $('adding-stop').onclick = say(async () => { await post('download/cancel'); showToast(7000, 'Download stopped. Add the same link again to continue it.') })
 // A link is checked first. Then the same button downloads what was found.
 let ready = null
 function resetLink() { ready = null; $('link-bad').hidden = $('link-facts').hidden = true; $('link-go').textContent = 'Check link' }
-$('add-link').onclick = () => { $('link-url').value = ''; resetLink(); $('link').showModal(); $('link-url').focus() }
+$('add-link').onclick = () => {
+  const lora = kind === 'loras'
+  $('link-title').textContent = lora ? 'Add a LoRA from a link' : 'Add a model from a link'
+  $('link-text').textContent = lora ? 'Paste the download link of one .safetensors file, made for a model you use.' : 'Paste the download link of one .safetensors or .gguf file: a complete Stable Diffusion 1.5, 2 or XL model.'
+  $('link-sample').textContent = lora ? 'anime_style.safetensors' : 'dreamshaper_8.safetensors'
+  $('add-box').close(); $('link-url').value = ''; resetLink(); $('link').showModal(); $('link-url').focus()
+}
 $('link').onclick = event => { if (event.target === $('link')) $('link').close() }
 $('link-no').onclick = () => $('link').close()
 $('link-url').oninput = resetLink
@@ -893,8 +952,8 @@ async function lookForFiles() {
     const answering = cameBack && wentTo, now = await post('models/look'), isNew = item => !own.has(item.id)
     const models = now.own.filter(isNew), loras = now.loras.filter(isNew), found = [...models, ...loras]
     own = new Set([...now.own, ...now.loras].map(item => item.id))
-    if (models.length) { viewed = models[0].id; drawModels() }
-    if (found.length) showToast(7000, found.length > 1 ? `${found.length} files were added.` : models.length ? `${found[0].name} was added.` : `${found[0].name} was added. Choose it under your description.`)
+    if (models.length) { viewed = models[0].id; setKind('models') } else if (loras.length) { viewedLora = loras[0].id; setKind('loras') }
+    if (found.length) showToast(7000, found.length > 1 ? `${found.length} files were added.` : models.length ? `${found[0].name} was added.` : `${found[0].name} was added.${body.dataset.page === 'models' ? '' : ' Choose it under your description.'}`)
     else if (answering) showToast(7000, now.copying ? 'A file is still being copied. It shows up here when it is done.' : `No new ${wentTo === 'loras' ? 'LoRA' : 'model'} found.`)
     if (found.length || answering) { wentTo = ''; cameBack = false }
   } catch { /* The next look tries again. */ } finally { looking = false }
