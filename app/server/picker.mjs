@@ -4,8 +4,8 @@ import { OS } from './paths.mjs'
 
 const TYPES = ['safetensors', 'gguf']
 const TITLES = { folder: 'Choose where new pictures are saved', file: 'Choose a model or LoRA file' }
+// The window comes to the front by itself. Asking for that with "activate" makes macOS wait two seconds first.
 const MAC = choose => `on run argv
-  tell me to activate
   try
     return POSIX path of (${choose} with prompt (item 1 of argv) default location (POSIX file (item 2 of argv)))
   on error number -128
