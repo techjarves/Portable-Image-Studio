@@ -310,6 +310,23 @@ test('graphics memory is read from each system', async () => {
   assert.equal(linuxMemory(drm), 12 * gb)
 })
 
+test('a model file put in the folder shows up by itself once it is copied, and goes away again', async () => {
+  const { lookForModels } = await load('studio.mjs'), { CUSTOM } = await load('models.mjs')
+  fs.mkdirSync(CUSTOM, { recursive: true })
+  const file = path.join(CUSTOM, 'my model.safetensors'), names = async () => (await lookForModels()).own.map(model => model.name)
+  assert.deepEqual(await names(), [])
+  fs.writeFileSync(file, 'x')
+  fs.writeFileSync(path.join(CUSTOM, 'notes.txt'), 'x')
+  fs.mkdirSync(path.join(CUSTOM, 'folder.gguf'))
+  assert.deepEqual(await names(), [], 'still being copied')
+  assert.equal((await lookForModels()).copying, true)
+  for (const name of fs.readdirSync(CUSTOM)) fs.utimesSync(path.join(CUSTOM, name), new Date(1e12), new Date(1e12))
+  assert.deepEqual(await names(), ['my model'])
+  assert.equal((await lookForModels()).copying, false)
+  fs.rmSync(CUSTOM, { recursive: true })
+  assert.deepEqual(await names(), [])
+})
+
 test('the speed report leaves out folder names', async () => {
   const { clean } = await load('speed.mjs')
   const text = clean('cannot open /home/sam/studio/models/a.gguf or /home/sam/b', [['/home/sam/studio', '<app>'], ['/home/sam', '<home>']])

@@ -6,7 +6,7 @@ import * as machine from './machine.mjs'
 import * as engine from './engine.mjs'
 import * as gallery from './gallery.mjs'
 import { chooseFolder } from './picker.mjs'
-import { allModels, findModel, publicModel } from './models.mjs'
+import { allModels, copyingModel, findModel, publicModel } from './models.mjs'
 import { advise } from './fit.mjs'
 import { readSpecs } from './specs.mjs'
 import { cancelDownload, downloadState, startDownload } from './downloads.mjs'
@@ -45,6 +45,13 @@ export async function refreshModels() {
   specs ||= await readSpecs(machine.preferredEngine, machine.gpuName)
   models = allModels().map(publicModel)
   advice = advise(allModels(), specs)
+}
+const ownModels = list => list.filter(model => model.custom)
+// The Models screen asks this while it is open, so a file put in or taken out shows up by itself.
+export async function lookForModels() {
+  const key = list => JSON.stringify(ownModels(list).map(({ id, size }) => [id, size]))
+  if (key(allModels().map(publicModel)) !== key(models)) { await refreshModels(); changed() }
+  return { own: ownModels(models).map(({ id, name }) => ({ id, name })), copying: copyingModel() }
 }
 engine.fitWith(model => advice.fits.get(model.id)?.args || [])
 

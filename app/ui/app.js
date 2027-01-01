@@ -805,11 +805,31 @@ $('back').onclick = $('leave').onclick = goBack
 $('every').onclick = () => setPage('all')
 $('add-photo').onclick = () => $('photo-file').click()
 $('photo-file').onchange = guard(async event => { const files = [...event.target.files]; event.target.value = ''; await addPhotos(files) })
-$('refresh').onclick = guard(() => post('models/refresh'))
 $('tune').onclick = guard(async () => { await post('tune', { modelId: model().id }) })
 // Settings has no place for a notice, so these problems are shown as a message.
 const say = action => async () => { try { await action() } catch (error) { showToast(7000, error.message) } }
 $('open-folder').onclick = say(() => post('open-pictures'))
+$('open-models').onclick = say(async () => { await post('models/open-folder'); wentToFolder = true; cameBack = false })
+// While the Models screen is open, a model file put in the folder shows up by itself and opens.
+// Coming back from the folder gets one answer, also when there is nothing new.
+let own = null, looking = false, wentToFolder = false, cameBack = false
+async function lookForModels() {
+  if (!state || looking || document.hidden || body.dataset.page !== 'models') return
+  looking = true
+  own ||= state.models.filter(item => item.custom).map(item => item.id)
+  try {
+    const answering = cameBack, { own: now, copying } = await post('models/look'), found = now.filter(item => !own.includes(item.id))
+    own = now.map(item => item.id)
+    if (found.length) {
+      viewed = found[0].id
+      drawModels()
+      showToast(7000, found.length === 1 ? `${found[0].name} was added.` : `${found.length} models were added.`)
+    } else if (answering) showToast(7000, copying ? 'A model is still being copied. It shows up here when it is done.' : 'No new model found.')
+    if (found.length || answering) wentToFolder = cameBack = false
+  } catch { /* The next look tries again. */ } finally { looking = false }
+}
+setInterval(lookForModels, 2000)
+addEventListener('focus', () => { cameBack = wentToFolder; lookForModels() })
 async function useFolder(route) {
   const before = state.pictures.chosen
   await post(`pictures/${route}`)

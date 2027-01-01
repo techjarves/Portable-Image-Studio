@@ -12,18 +12,20 @@ export function missingFiles(model) {
   return fileList(model).filter(file => sizeOf(file.path) !== file.size)
 }
 
+export const CUSTOM = path.join(MODELS, 'custom')
+// A file that changed a moment ago is probably still being copied.
+const settled = file => { try { const stat = fs.statSync(file); return stat.isFile() && Math.abs(Date.now() - stat.mtimeMs) > 3000 } catch { return false } }
+const ownFiles = () => { try { return fs.readdirSync(CUSTOM).filter(name => /\.(safetensors|gguf|ckpt)$/i.test(name) && !name.startsWith('._')) } catch { return [] } }
+export const copyingModel = () => ownFiles().some(name => { const file = path.join(CUSTOM, name); return sizeOf(file) >= 0 && fs.statSync(file).isFile() && !settled(file) })
 // Single-file checkpoints the user dropped into models/custom.
 function customModels() {
-  const dir = path.join(MODELS, 'custom')
-  let names = []
-  try { names = fs.readdirSync(dir) } catch { return [] }
-  return names.filter(name => /\.(safetensors|gguf|ckpt)$/i.test(name) && !name.startsWith('._')).map(name => ({
+  return ownFiles().filter(name => settled(path.join(CUSTOM, name))).map(name => ({
     id: `custom:${name}`,
     name: name.replace(/\.[^.]+$/, ''),
     summary: 'Your own model file.',
     custom: true,
     files: [],
-    checkpoint: path.join(dir, name),
+    checkpoint: path.join(CUSTOM, name),
     canEdit: false,
     baseSize: 512,
     multiple: 64,

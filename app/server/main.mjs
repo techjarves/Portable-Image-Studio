@@ -6,6 +6,7 @@ import { ROOT, RUNTIME, driveProblem, readJson } from './paths.mjs'
 import * as engine from './engine.mjs'
 import * as gallery from './gallery.mjs'
 import * as machine from './machine.mjs'
+import { CUSTOM } from './models.mjs'
 import * as studio from './studio.mjs'
 import { FIRST_PORT, allowed, json, listen, openBrowser, openPath, protect, readBody, sendFile, sendPage, startEvents } from './web.mjs'
 import { sendZip } from './zip.mjs'
@@ -49,7 +50,8 @@ const routes = {
   'POST /api/open-pictures': () => openPath(gallery.saveFolder()),
   'POST /api/pictures/choose': () => studio.choosePicturesFolder(),
   'POST /api/pictures/reset': () => studio.resetPicturesFolder(),
-  'POST /api/models/refresh': async () => { await studio.refreshModels(); studio.clearNotice() },
+  'POST /api/models/look': async (req, res) => json(res, 200, await studio.lookForModels()),
+  'POST /api/models/open-folder': () => { fs.mkdirSync(CUSTOM, { recursive: true }); openPath(CUSTOM) },
 }
 
 let started
