@@ -889,7 +889,7 @@ $('tune').onclick = guard(async () => { await post('tune', { modelId: model().id
 // Settings has no place for a notice, so these problems are shown as a message.
 const say = action => async () => { try { await action() } catch (error) { showToast(7000, error.message) } }
 $('open-folder').onclick = say(() => post('open-pictures'))
-const openFolder = route => say(async () => { await post(`${route}/open-folder`); wentTo = route; cameBack = false })
+const openFolder = route => say(async () => { await post(`${route}/open-folder`); openedFolder = true; cameBack = false })
 function openAdd() {
   const lora = kind === 'loras'
   $('add-title').textContent = lora ? 'Add a LoRA' : 'Add a model'
@@ -905,9 +905,7 @@ for (const button of document.querySelectorAll('[data-kind]')) button.onclick = 
 $('add-folder').onclick = () => { $('add-box').close(); openFolder(kind)() }
 $('add-file').onclick = say(async () => {
   $('add-box').close()
-  showToast(7000, 'Choose the file in the window that opens.')
   if ((await post('models/add-file')).name) await lookForFiles()
-  else $('toast').hidden = true
 })
 $('adding-stop').onclick = say(async () => { await post('download/cancel'); showToast(7000, 'Download stopped. Add the same link again to continue it.') })
 // A link is checked first. Then the same button downloads what was found.
@@ -942,24 +940,24 @@ $('loras').onclick = event => { if (event.target === $('loras')) $('loras').clos
 $('lora-range').oninput = () => { form.strength = Number($('lora-range').value); $('lora-amount').textContent = `${Math.round(form.strength * 100)}%`; saveDraft() }
 $('new-version').onclick = () => ask(`Version ${state.update.version} is available`, `${state.update.news} To update: download the ZIP from GitHub, close this app, then copy the new files over this folder and choose Replace. Your models, pictures and settings stay.`.trim(), 'Not now', 'Open GitHub', () => { open('https://github.com/techjarves/Portable-Image-Studio', '_blank', 'noreferrer') })
 // While the Models screen is open, a model or LoRA file put in its folder shows up by itself. Other screens look when the person comes back to the app.
-// Coming back from a folder gets one answer, also when there is nothing new.
-let own = null, looking = false, wentTo = '', cameBack = false
+// Coming back from a folder while a file is still being copied says so once.
+let own = null, looking = false, openedFolder = false, cameBack = false
 async function lookForFiles() {
   if (!state || looking || document.hidden) return
   looking = true
   own ||= new Set([...state.models.filter(item => item.custom).map(item => item.id), ...state.loras.map(item => item.file)])
   try {
-    const answering = cameBack && wentTo, now = await post('models/look'), isNew = item => !own.has(item.id)
+    const answering = cameBack, now = await post('models/look'), isNew = item => !own.has(item.id)
     const models = now.own.filter(isNew), loras = now.loras.filter(isNew), found = [...models, ...loras]
     own = new Set([...now.own, ...now.loras].map(item => item.id))
     if (models.length) { viewed = models[0].id; setKind('models') } else if (loras.length) { viewedLora = loras[0].id; setKind('loras') }
     if (found.length) showToast(7000, found.length > 1 ? `${found.length} files were added.` : models.length ? `${found[0].name} was added.` : `${found[0].name} was added.${body.dataset.page === 'models' ? '' : ' Choose it under your description.'}`)
-    else if (answering) showToast(7000, now.copying ? 'A file is still being copied. It shows up here when it is done.' : `No new ${wentTo === 'loras' ? 'LoRA' : 'model'} found.`)
-    if (found.length || answering) { wentTo = ''; cameBack = false }
+    else if (answering && now.copying) showToast(7000, 'A file is still being copied. It shows up here when it is done.')
+    if (found.length || answering) openedFolder = cameBack = false
   } catch { /* The next look tries again. */ } finally { looking = false }
 }
 setInterval(() => { if (body.dataset.page === 'models') lookForFiles() }, 2000)
-addEventListener('focus', () => { cameBack = !!wentTo; lookForFiles() })
+addEventListener('focus', () => { cameBack = openedFolder; lookForFiles() })
 async function useFolder(route) {
   const before = state.pictures.chosen
   await post(`pictures/${route}`)
