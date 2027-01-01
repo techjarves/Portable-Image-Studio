@@ -49,6 +49,16 @@
       <div><button class="chip" id="sure-no" value=""></button><button class="go" id="sure-yes" value="yes"></button></div>
     </form>
   </dialog>
+  <dialog class="sure link" id="link" aria-labelledby="link-title" aria-describedby="link-text">
+    <form id="link-form">
+      <h2 id="link-title">Add from a link</h2>
+      <p id="link-text">Paste the download link of one .safetensors or .gguf file. It is checked before anything is downloaded.</p>
+      <input id="link-url" type="text" inputmode="url" aria-label="Link" placeholder="https://" spellcheck="false" autocomplete="off">
+      <p class="bad" id="link-bad" role="alert" hidden></p>
+      <dl id="link-facts" role="status" hidden></dl>
+      <div><button type="button" class="chip" id="link-no">Cancel</button><button class="go" id="link-go">Check link</button></div>
+    </form>
+  </dialog>
   <dialog class="sure loras" id="loras" aria-labelledby="loras-title" aria-describedby="loras-text">
     <form method="dialog">
       <h2 id="loras-title">LoRA</h2>
@@ -74,12 +84,9 @@
     <h2 class="hidden" id="models-title">Models</h2>
     <div class="models" id="models"></div>
     <div class="note own">
-      <p><b>Add your own model</b><br>Put a Stable Diffusion 1.5 file, such as <code>dreamshaper_8.safetensors</code>, in the <code>models/custom</code> folder. It then shows up here by itself.</p>
-      <button type="button" class="line" id="open-models">Open folder</button>
-    </div>
-    <div class="note own">
-      <p><b>Add a LoRA</b><br>A LoRA is a small file that gives a model a new style or character. Put its <code>.safetensors</code> file in the <code>models/loras</code> folder, then choose it under your description.</p>
-      <button type="button" class="line" id="open-loras">Open folder</button>
+      <p><b>Add your own model or LoRA</b><br>A Stable Diffusion model, such as <code>dreamshaper_8.safetensors</code>, or a LoRA, which is a small file that adds a style or character. You can also put files in the <button type="button" id="open-models">models/custom</button> and <button type="button" id="open-loras">models/loras</button> folders.</p>
+      <div class="two"><button type="button" class="line" id="add-file">Use a file</button><button type="button" class="line" id="add-link">From a link</button></div>
+      <div class="adding" id="adding" hidden><div class="pace"><b id="adding-name"></b><span id="adding-amount"></span></div><progress id="adding-bar" max="1" aria-labelledby="adding-name"></progress><button type="button" class="line" id="adding-stop">Stop</button></div>
     </div>
   </section>
 

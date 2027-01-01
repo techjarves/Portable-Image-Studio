@@ -508,6 +508,8 @@ function modelCard(item) {
   if (download?.modelId === item.id) {
     button('Pause download', () => post('download/cancel'), 'line')
     action.append(make('progress', { id: 'bar', max: 1 }), make('div', { className: 'pace' }, make('b', { id: 'done' }), make('span', { id: 'speed' })), make('small', { id: 'amount' }))
+  } else if (item.problem) {
+    words.append(make('p', { className: 'bad', textContent: item.problem }))
   } else if (!item.installed) {
     // A paused download says how far it got and goes on from there.
     if (item.have) words.append(make('small', { className: 'got', textContent: `Paused at ${percent(item.have / item.toDownload)}, ${amount(item.have)} of ${gigabytes(item.toDownload)}` }))
@@ -517,6 +519,10 @@ function modelCard(item) {
     button('', () => state.loaded === item.id ? askUnload() : post('settings', { modelId: item.id }))
     action.lastChild.id = 'power'
   } else button('Use this', () => useModel(item))
+  if (item.from) {
+    words.append(make('p', { className: 'rule where', textContent: `Used from ${item.from}` }))
+    button('Remove from list', () => ask(`Remove ${item.name} from the list?`, 'The file stays where it is on your computer.', 'Keep it', 'Remove', () => post('models/remove-file', { id: item.id })), 'line')
+  }
   return make('article', { className: 'model panel', id: 'model-card' }, make('div', { className: 'face' }, logo(item), ...(best(item) ? [make('span', { className: 'tip', textContent: 'Recommended' })] : [])), make('h3', { textContent: item.name }), make('p', { className: 'gist', textContent: item.summary }), facts(item), make('div', { className: 'foot' }, words, action))
 }
 function drawModels() {
@@ -543,6 +549,13 @@ function drawModels() {
   }
   if (download && $('got-part')) $('got-part').textContent = `Downloading ${percent(download.done / download.total)}`
   drawPower()
+  const adding = download?.modelId.startsWith('link:')
+  $('adding').hidden = !adding
+  if (adding) {
+    $('adding-name').textContent = download.name
+    $('adding-amount').textContent = download.phase === 'checking' ? 'Checking what is already here' : download.phase === 'waiting' ? 'Connection lost. Trying again' : `${amount(download.done)} of ${amount(download.total)}${download.rate > 1e5 ? `, about ${spoken((download.total - download.done) / download.rate)} left` : ''}`
+    $('adding-bar').value = download.done / download.total
+  }
   if (download && $('bar')) {
     $('bar').value = download.done / download.total
     // The speed needs a few moments to settle, so it stays out until something arrives.
@@ -838,6 +851,33 @@ $('open-folder').onclick = say(() => post('open-pictures'))
 const openFolder = route => say(async () => { await post(`${route}/open-folder`); wentTo = route; cameBack = false })
 $('open-models').onclick = openFolder('models')
 $('open-loras').onclick = openFolder('loras')
+$('add-file').onclick = say(async () => {
+  const button = $('add-file')
+  button.disabled = true; button.textContent = 'Choose in the window'
+  try { if ((await post('models/add-file')).name) await lookForFiles() } finally { button.disabled = false; button.textContent = 'Use a file' }
+})
+$('adding-stop').onclick = say(async () => { await post('download/cancel'); showToast(7000, 'Download stopped. Add the same link again to continue it.') })
+// A link is checked first. Then the same button downloads what was found.
+let ready = null
+function resetLink() { ready = null; $('link-bad').hidden = $('link-facts').hidden = true; $('link-go').textContent = 'Check link' }
+$('add-link').onclick = () => { $('link-url').value = ''; resetLink(); $('link').showModal(); $('link-url').focus() }
+$('link').onclick = event => { if (event.target === $('link')) $('link').close() }
+$('link-no').onclick = () => $('link').close()
+$('link-url').oninput = resetLink
+$('link-form').onsubmit = async event => {
+  event.preventDefault()
+  const button = $('link-go'), url = $('link-url').value
+  button.disabled = true; $('link-bad').hidden = true
+  try {
+    if (ready) { await post('link/download', { url: ready.url }); $('link').close(); return }
+    button.textContent = 'Checking'
+    const found = await post('link/check', { url })
+    if ($('link-url').value !== url) return
+    ready = found
+    $('link-facts').replaceChildren(...[['File', found.file], ['Type', found.label], ['Size', amount(found.size)], ['From', found.site]].map(([name, value]) => make('div', {}, make('dt', { textContent: name }), make('dd', { textContent: value }))))
+    $('link-facts').hidden = false
+  } catch (error) { $('link-bad').textContent = error.message; $('link-bad').hidden = false } finally { button.disabled = false; button.textContent = ready ? 'Download' : 'Check link' }
+}
 $('lora').onclick = () => { $('loras').showModal(); drawLora() }
 $('loras').onclick = event => { if (event.target === $('loras')) $('loras').close() }
 $('lora-range').oninput = () => { form.strength = Number($('lora-range').value); $('lora-amount').textContent = `${Math.round(form.strength * 100)}%`; saveDraft() }

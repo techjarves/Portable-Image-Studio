@@ -14,13 +14,16 @@ export const retry = { wait: 2000 }
 let current = null
 export const downloadState = () => current && { ...current.state }
 
+// A file from a link carries a tag of that link, so half a file is never finished with the rest of another one.
+const partOf = file => `${file.path}${file.tag ? `.${file.tag}` : ''}.part`
+
 export function cancelDownload() { current?.controller.abort() }
 
 export async function startDownload(model, changed) {
   if (current) throw Object.assign(new Error('Another download is already running.'), { status: 409 })
   const files = missingFiles(model)
   if (!files.length) return
-  const partSize = file => { try { return fs.statSync(`${file.path}.part`).size } catch { return 0 } }
+  const partSize = file => { try { return fs.statSync(partOf(file)).size } catch { return 0 } }
   const total = files.reduce((sum, file) => sum + file.size, 0)
   const needed = total - files.reduce((sum, file) => sum + partSize(file), 0)
   const disk = fs.statfsSync(MODELS)
@@ -30,7 +33,7 @@ export async function startDownload(model, changed) {
   }
 
   const controller = new AbortController()
-  const state = { modelId: model.id, done: 0, total, rate: 0, phase: 'downloading' }
+  const state = { modelId: model.id, name: model.name, done: 0, total, rate: 0, phase: 'downloading' }
   current = { controller, state }
   changed()
   const samples = []
@@ -57,20 +60,21 @@ export async function startDownload(model, changed) {
 }
 
 // Model files come over HTTP/1.1. The built-in fetch picks HTTP/2, which stayed under 1 MB/s on a line that carried 6.
-async function request(url, options, hops = 5) {
+export async function request(url, options, hops = 5, seen = []) {
   const response = await new Promise((resolve, reject) => {
     (url.startsWith('https:') ? https : http).get(url, options, resolve).on('error', reject)
   })
+  seen.push({ host: new URL(url).hostname, headers: response.headers })
   if (![301, 302, 303, 307, 308].includes(response.statusCode) || !response.headers.location) return response
   response.destroy()
   if (!hops) throw new Error('The download site sent too many redirects.')
   const next = new URL(response.headers.location, url).href
   if (url.startsWith('https:') && !next.startsWith('https:')) throw new Error('The download site sent an unsafe redirect.')
-  return request(next, options, hops - 1)
+  return request(next, options, hops - 1, seen)
 }
 
 async function fetchFile(file, signal, progress, phase) {
-  const part = `${file.path}.part`
+  const part = partOf(file)
   fs.mkdirSync(path.dirname(file.path), { recursive: true })
   // A weak connection may drop many times in a large file, so only tries that bring nothing new are counted.
   // Starting a file over costs the person's data, so that happens once.
@@ -113,7 +117,7 @@ async function fetchFile(file, signal, progress, phase) {
         }
       }
       if (have !== file.size) throw new Error('The connection closed early.')
-      if (hash.digest('hex') !== file.sha256) { fs.rmSync(part); startedOver++; throw Object.assign(new Error(`${file.name} arrived damaged.`), { plain: 'A file arrived damaged and was removed. Try the download again.' }) }
+      if (file.sha256 && hash.digest('hex') !== file.sha256) { fs.rmSync(part); startedOver++; throw Object.assign(new Error(`${file.name} arrived damaged.`), { plain: 'A file arrived damaged and was removed. Try the download again.' }) }
       fs.renameSync(part, file.path)
       return
     } catch (error) {

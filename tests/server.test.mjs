@@ -328,7 +328,7 @@ test('a model file put in the folder shows up by itself once it is copied, and g
 })
 
 test('a LoRA is offered only for the models it was made for', async () => {
-  const { LORAS, familyOf, listLoras, loraFits } = await load('loras.mjs'), { findModel } = await load('models.mjs')
+  const { LORAS, listLoras, loraFits } = await load('loras.mjs'), { familyOf } = await load('modelfile.mjs'), { findModel } = await load('models.mjs')
   const part = (name, width) => ({ name: `${name}.lora_A.weight`, shape: [16, width] })
   assert.equal(familyOf([part('transformer.transformer_blocks.27.attn.to_k', 4096)]), 'qwen-image-2.1')
   assert.equal(familyOf([part('diffusion_model.double_blocks.4.img_attn.qkv', 3072), part('diffusion_model.single_blocks.19.linear1', 3072)]), 'flux2-klein-4b')
@@ -424,4 +424,57 @@ test('the setup page follows each step, a lost connection and a second engine', 
   assert.deepEqual(row(4), ['Add a backup engine', 'bad', 'Does not work here'])
   tell('ready')
   assert.equal(steps.view().title, 'Ready')
+})
+
+test('a model file is recognised by what is inside, used in place, and a link is checked before the download', async () => {
+  const { inspectFile } = await load('modelfile.mjs'), links = await load('links.mjs'), studio = await load('studio.mjs'), models = await load('models.mjs')
+  const pack = (shapes, cut = 0) => {
+    let at = 0
+    const head = Buffer.from(JSON.stringify(Object.fromEntries(Object.entries(shapes).map(([name, shape]) => [name, { dtype: 'F32', shape, data_offsets: [at, at += 4] }])))), size = Buffer.alloc(8)
+    size.writeBigUInt64LE(BigInt(head.length))
+    return Buffer.concat([size, head, Buffer.alloc(at - cut)])
+  }
+  const whole = width => ({ 'model.diffusion_model.input_blocks.1.1.transformer_blocks.0.attn2.to_k.weight': [320, width], 'cond_stage_model.a': [1], 'first_stage_model.a': [1] })
+  const away = path.join(root, 'elsewhere'), put = (name, data) => { const file = path.join(away, name); fs.writeFileSync(file, data); return file }
+  fs.mkdirSync(away, { recursive: true })
+  for (const [width, family] of [[768, 'sd1'], [1024, 'sd2'], [2048, 'sdxl']]) assert.deepEqual(inspectFile(put(`${family}.safetensors`, pack(whole(width)))), { type: 'model', family })
+  const lora = pack({ 'lora_unet_down_blocks_0_attentions_0_transformer_blocks_0_attn2_to_k.lora_down.weight': [4, 768] })
+  assert.deepEqual(inspectFile(put('style.safetensors', lora)), { type: 'lora', family: 'sd1' })
+  for (const [name, data, words] of [['cut', pack(whole(768), 4), /not complete/], ['page', Buffer.from('<!DOCTYPE html><html></html>'), /proper/], ['empty', Buffer.alloc(0), /proper/], ['flux', pack({ 'double_blocks.0.a': [1] }), /FLUX/], ['vae', pack({ 'decoder.a': [1] }), /not a picture model/]]) assert.match(inspectFile(put(`${name}.safetensors`, data)).problem, words, name)
+
+  const mine = path.join(away, 'sd1.safetensors')
+  assert.equal((await studio.useFile(mine)).type, 'model')
+  const shown = () => studio.snapshot().models.find(item => item.id === `file:${mine}`)
+  assert.equal(shown().installed, true)
+  assert.equal(fs.existsSync(path.join(models.CUSTOM, 'sd1.safetensors')), false)
+  await assert.rejects(studio.useFile(mine), { status: 409 })
+  await assert.rejects(studio.useFile(path.join(away, 'flux.safetensors')), { status: 400 })
+  await studio.removeFile(`file:${mine}`)
+  assert.equal(shown(), undefined)
+  assert.equal(fs.existsSync(mine), true)
+
+  for (const wrong of ['', 'hello', 'http://example.com/a.safetensors', 'https://localhost/a.safetensors', 'https://192.168.1.1/a.safetensors', 'https://[::1]/a.safetensors', 'https://a:b@example.com/a.safetensors', 'file:///etc/hosts']) assert.throws(() => links.cleanLink(wrong), { status: 400 }, wrong)
+  assert.equal(links.cleanLink('https://huggingface.co/me/it/blob/main/a.safetensors').pathname, '/me/it/resolve/main/a.safetensors')
+  const files = { '/good.safetensors': pack(whole(768)), '/style.safetensors': lora, '/flux.safetensors': pack({ 'double_blocks.0.a': [1] }), '/a.zip': Buffer.from('PK') }
+  const site = http.createServer((req, res) => {
+    if (req.url === '/page') return res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>')
+    if (req.url === '/private') return res.writeHead(401).end()
+    const data = files[req.url]
+    if (!data) return res.writeHead(404).end()
+    const [from, to] = (/bytes=(\d+)-(\d*)/.exec(req.headers.range) || [0, 0, '']).slice(1).map(Number), part = data.subarray(from, (to || data.length) + 1)
+    res.writeHead(206, { 'Content-Range': `bytes ${from}-${from + part.length - 1}/${data.length}` }).end(part)
+  })
+  await new Promise(resolve => site.listen(0, '127.0.0.1', resolve))
+  const url = `http://127.0.0.1:${site.address().port}`
+  links.rules.local = true
+  try {
+    for (const [route, words] of [['/page', /web page/], ['/private', /sign in/], ['/gone.safetensors', /no file/], ['/a.zip', /Only/], ['/flux.safetensors', /FLUX/]]) await assert.rejects(links.checkLink(url + route), { message: words }, route)
+    const found = await studio.lookAtLink(`${url}/good.safetensors`)
+    assert.deepEqual([found.file, found.type, found.size], ['good.safetensors', 'model', files['/good.safetensors'].length])
+    await studio.addLink(found.url)
+    const saved = path.join(models.CUSTOM, 'good.safetensors')
+    for (let i = 0; i < 50 && !fs.existsSync(saved); i++) await new Promise(resolve => setTimeout(resolve, 50))
+    assert.deepEqual(fs.readFileSync(saved), files['/good.safetensors'])
+    await assert.rejects(links.checkLink(found.url), { status: 409 })
+  } finally { links.rules.local = false; await new Promise(resolve => { site.closeAllConnections(); site.close(resolve) }) }
 })

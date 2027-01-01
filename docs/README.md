@@ -54,8 +54,11 @@ The first picture after starting takes longer: 152 seconds with Qwen and 63 with
 - **Qwen Image 2.1** uses the Qwen Research License, which does not allow commercial use. The files are a community version ([chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized)) with reduced content filtering. You are responsible for what you make with it.
 - Qwen also has a **Fine** quality with 8 steps instead of 4. It took 58 seconds in an earlier test on the same Mac.
 - FLUX.2 klein 4B and Z-Image share one 2.5 GB file, so the second of the two is a smaller download.
-- You can add your own all-in-one Stable Diffusion 1.5 model: put its `.safetensors`, `.gguf` or `.ckpt` file in `models/custom`, for example `models/custom/dreamshaper_8.safetensors`. Models split into several files do not work there.
-- **LoRA files** give a model a new style or character. Put the `.safetensors` file in `models/loras`, then choose it with the **LoRA** button under your description. The app offers a LoRA only for the models it was made for.
+- **Your own model:** add an all-in-one Stable Diffusion 1.5, 2 or XL file (`.safetensors` or `.gguf`), such as `dreamshaper_8.safetensors`. Models split into several files do not work. On the Models screen:
+  - **Use a file** uses a model that is already on your computer, without copying it. It stays where it is, so it does not travel with this folder.
+  - **From a link** downloads a file. The app first checks that the link leads to a model it can use. Sites that ask you to sign in do not work here; download the file in your browser instead.
+  - Or put the file in `models/custom` yourself. It travels with the folder. A `.ckpt` file works only this way, and it cannot be checked, so use one only from a source you trust.
+- **LoRA files** give a model a new style or character. Add one in the same ways, or put the `.safetensors` file in `models/loras` (**Use a file** copies a LoRA there). Then choose it with the **LoRA** button under your description. The app offers a LoRA only for the models it was made for.
 
 </details>
 
@@ -153,7 +156,7 @@ When there is a newer version, **New version** shows at the top of the app. Down
 
 ## Privacy
 
-Pictures, photos and prompts stay on your computer. The app goes online only to download programs and models, and to look once a day for a newer version in this repository. That check sends nothing about you or your pictures. Only the app's own page can use its local server.
+Pictures, photos and prompts stay on your computer. The app goes online only to download programs, models and the links you add, and to look once a day for a newer version in this repository. That check sends nothing about you or your pictures. Only the app's own page can use its local server.
 
 ## Credits
 

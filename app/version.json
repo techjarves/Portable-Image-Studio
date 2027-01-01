@@ -1,4 +1,4 @@
 {
-  "version": "1.1",
-  "news": "You can now use LoRA files to give your pictures a new style."
+  "version": "1.2",
+  "news": "You can now use LoRA files, use a model that is already on your computer, and add one from a link."
 }

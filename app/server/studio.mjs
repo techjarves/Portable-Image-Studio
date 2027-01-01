@@ -1,13 +1,17 @@
 // The app's state: the queue, the current picture, and what the page is told about them.
 import crypto from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
-import { DATA, OS, OUTPUTS, ROOT, driveProblem, readJson, writeJson } from './paths.mjs'
+import { DATA, MODELS, OS, OUTPUTS, ROOT, driveProblem, readJson, writeJson } from './paths.mjs'
 import * as machine from './machine.mjs'
 import * as engine from './engine.mjs'
 import * as gallery from './gallery.mjs'
-import { chooseFolder } from './picker.mjs'
-import { allModels, copyingModel, findModel, publicModel } from './models.mjs'
-import { copyingLora, listLoras, loraFits } from './loras.mjs'
+import { chooseFile, chooseFolder } from './picker.mjs'
+import { CUSTOM, allModels, copyingModel, findModel, linked, publicModel } from './models.mjs'
+import { inspectFile } from './modelfile.mjs'
+import { checkLink } from './links.mjs'
+import { LORAS, copyingLora, listLoras, loraFits } from './loras.mjs'
 import { advise } from './fit.mjs'
 import { readSpecs } from './specs.mjs'
 import { version } from './update.mjs'
@@ -38,6 +42,19 @@ const applyFolders = () => {
 applyFolders()
 
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }) }
+
+// Linked model files are remembered for each system too.
+const useLinked = () => { linked.files = (settings.linked?.[OS] || []).map(file => path.resolve(ROOT, file)) }
+useLinked()
+function saveLinked(files) {
+  const before = settings.linked
+  settings.linked = { ...before, [OS]: files.map(file => inApp(file) || file) }
+  try { writeJson(settingsFile, settings) } catch (error) { settings.linked = before; throw error }
+  useLinked()
+}
+
+// A finished file from the app itself is complete, so it does not have to wait like one being copied in.
+const markDone = file => { const before = new Date(Date.now() - 60000); try { fs.utimesSync(file, before, before) } catch { /* it shows a moment later */ } }
 
 const describe = job => ({
   id: job.id, kind: job.kind, prompt: job.request?.prompt, width: job.request?.width, height: job.request?.height,
@@ -143,6 +160,59 @@ export async function choosePicturesFolder() {
 }
 export const resetPicturesFolder = () => setPicturesFolder(null)
 
+// Uses a model where it is on this computer. A LoRA is small and has to be in the app's folder, so that one is copied.
+export async function addFile() {
+  const home = os.homedir(), downloads = path.join(home, 'Downloads')
+  const file = await chooseFile(fs.existsSync(downloads) ? downloads : home)
+  return file ? useFile(file) : {}
+}
+export async function useFile(file) {
+  if (!/\.(safetensors|gguf)$/i.test(file)) fail('Choose a .safetensors or .gguf file.')
+  const { type, problem } = inspectFile(file), name = path.basename(file).replace(/\.[^.]+$/, '')
+  if (problem) fail(problem)
+  if (type === 'lora') {
+    const to = path.join(LORAS, path.basename(file))
+    if (!/\.safetensors$/i.test(file)) fail('A LoRA has to be a .safetensors file.')
+    if (path.resolve(file) === to || fs.existsSync(to)) fail(`You already have ${name}.`, 409)
+    fs.mkdirSync(LORAS, { recursive: true })
+    // Copied under another name first, so a full drive never leaves half a LoRA.
+    const part = `${to}.part`
+    try { await fs.promises.copyFile(file, part); fs.renameSync(part, to) } catch (error) { fs.rmSync(part, { force: true }); throw Object.assign(new Error(driveProblem(error) || 'The LoRA could not be copied.'), { status: 507 }) }
+    markDone(to)
+  } else {
+    if (path.dirname(path.resolve(file)) === CUSTOM || linked.files.includes(path.resolve(file))) fail(`${name} is already in the list.`, 409)
+    saveLinked([...linked.files, path.resolve(file)])
+  }
+  await refreshModels()
+  changed()
+  return { name, type }
+}
+// Takes a linked model out of the list. Its file stays where it is.
+export async function removeFile(id) {
+  const model = findModel(id)
+  if (!model?.from) fail('Only a model used from your computer can be removed here.')
+  if ([active, ...queue].some(job => job?.model.id === id && job.kind !== 'load')) fail('Wait for the picture to finish, or stop it first.', 409)
+  if (active?.model.id === id) active.controller.abort()
+  else if (engine.loadedModel() === id) await engine.stopEngine()
+  saveLinked(linked.files.filter(file => file !== model.checkpoint))
+  await refreshModels()
+  preload()
+  changed()
+}
+
+let checked = null
+export async function lookAtLink(url) {
+  checked = null
+  const { sha256, folder, ...about } = await checkLink(url)
+  checked = { ...about, sha256, folder }
+  return about
+}
+export async function addLink(url) {
+  const found = checked?.url === url ? checked : await checkLink(url)
+  const model = { id: `link:${found.file}`, name: found.name, files: [{ name: found.file, folder: found.folder, url: found.url, size: found.size, sha256: found.sha256, tag: crypto.createHash('sha256').update(`${found.url} ${found.size}`).digest('hex').slice(0, 8) }] }
+  await fetchModel(model, 'link', () => markDone(path.join(MODELS, found.folder, found.file)))
+}
+
 export const clearNotice = () => { notice = null; changed() }
 
 function enqueue(job) {
@@ -180,7 +250,7 @@ const whole = (value, low, high, fallback) => value === undefined || value === n
 
 export function requestPictures(input) {
   const model = findModel(input.modelId) || fail('Choose a model first.')
-  if (!models.find(item => item.id === model.id)?.installed) fail('Download this model first.', 409)
+  if (!models.find(item => item.id === model.id)?.installed) fail(model.problem || 'Download this model first.', 409)
   const prompt = String(input.prompt || '').trim() || fail('Describe the picture first.')
   if (prompt.length > 8000) fail('The description is too long.')
   const size = name => Math.round(whole(input[name], 256, 2048, model.baseSize) / model.multiple) * model.multiple
@@ -304,13 +374,13 @@ function saveWaiting() {
   } catch { setTimeout(saveWaiting, waiting.ms) }
 }
 
-export async function download(modelId) {
-  const model = findModel(modelId) || fail('Unknown model.', 404)
+export const download = modelId => fetchModel(findModel(modelId) || fail('Unknown model.', 404), 'download')
+async function fetchModel(model, code, done = () => {}) {
   notice = null
   await new Promise((resolve, reject) => {
-    startDownload(model, () => { resolve(); changed() }).then(resolve, error => {
+    startDownload(model, () => { resolve(); changed() }).then(() => { done(); resolve() }, error => {
       reject(error)
-      if (!error.cancelled) notice = { kind: 'error', code: 'download', message: driveProblem(error) || `The download stopped. ${error.status ? error.message : error.plain || 'Check the internet connection, then continue where it left off.'}` }
+      if (!error.cancelled) notice = { kind: 'error', code, message: driveProblem(error) || `The download stopped. ${error.status ? error.message : error.plain || 'Check the internet connection, then continue where it left off.'}` }
     }).finally(async () => { await refreshModels(); preload(); changed() })
   })
 }

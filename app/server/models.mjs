@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { MODELS, readJson } from './paths.mjs'
+import { KINDS, inspectFile } from './modelfile.mjs'
 
 const catalogue = readJson(new URL('./catalogue.json', import.meta.url), { models: [] }).models
 
@@ -29,26 +30,35 @@ export function looseFiles(dir, type) {
 }
 const ownFiles = () => looseFiles(CUSTOM, /\.(safetensors|gguf|ckpt)$/i)
 export const copyingModel = () => ownFiles().copying
-// Single-file checkpoints the user dropped into models/custom.
+// Model files that stay where they are on this computer. Each is used from there and never copied.
+export const linked = { files: [] }
+// Single-file checkpoints: the ones in models/custom, and the linked ones while their drive is connected.
 function customModels() {
-  return ownFiles().ready.map(name => ({
-    id: `custom:${name}`,
-    name: name.replace(/\.[^.]+$/, ''),
-    summary: 'Your own model file.',
+  const own = ownFiles().ready.map(name => [`custom:${name}`, path.join(CUSTOM, name)])
+  return [...own, ...linked.files.filter(file => sizeOf(file) >= 0).map(file => [`file:${file}`, file])].map(([id, file]) => customModel(id, file))
+}
+function customModel(id, checkpoint) {
+  // Nothing can be said about a .ckpt file without running it, so it is only tried.
+  const { type, family, problem } = /\.ckpt$/i.test(checkpoint) ? {} : inspectFile(checkpoint)
+  return {
+    id, checkpoint, family,
+    name: path.basename(checkpoint).replace(/\.[^.]+$/, ''),
+    summary: family && !problem ? `Your own ${KINDS[family] || ''} model.`.replace('  ', ' ') : 'Your own model file.',
+    problem: type === 'lora' ? 'This is a LoRA. Move it to the models/loras folder.' : problem,
+    from: id.startsWith('file:') ? path.dirname(checkpoint) : null,
     custom: true,
     files: [],
-    checkpoint: path.join(CUSTOM, name),
     canEdit: false,
-    baseSize: 512,
+    baseSize: family === 'sdxl' ? 1024 : 512,
     multiple: 64,
     modes: [{ id: 'standard', name: 'Standard', steps: 25, cfg: 7 }],
     defaultMode: 'standard',
-  }))
+  }
 }
 
 export const allModels = () => [...catalogue, ...customModels()]
 export const findModel = id => allModels().find(model => model.id === id)
-export const isInstalled = model => model.custom ? fs.existsSync(model.checkpoint) : missingFiles(model).length === 0
+export const isInstalled = model => model.custom ? !model.problem && fs.existsSync(model.checkpoint) : missingFiles(model).length === 0
 
 export function engineArgs(model) {
   // All of the models folder, because a model's own LoRA and the ones people add are in different places.
@@ -62,7 +72,7 @@ export function publicModel(model) {
   const files = model.custom ? [] : fileList(model)
   return {
     id: model.id, name: model.name, summary: model.summary, license: model.license, commercial: model.commercial,
-    licenseUrl: model.licenseUrl, custom: !!model.custom, canEdit: model.canEdit,
+    licenseUrl: model.licenseUrl, custom: !!model.custom, problem: model.problem, from: model.from, canEdit: model.canEdit,
     // The most memory a new picture and a photo edit take, in GB.
     needs: model.memory && { picture: Math.floor(model.memory.run * 10) / 10, edit: model.canEdit ? Math.floor(model.memory.most * 10) / 10 : null }, maxPhotos: model.maxPhotos || 0,
     baseSize: model.baseSize, multiple: model.multiple, defaultMode: model.defaultMode,
