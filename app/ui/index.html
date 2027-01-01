@@ -122,6 +122,15 @@
     <div class="row" id="row"></div>
   </aside>
 </section>
+<dialog class="tour" id="tour" aria-labelledby="tip-title" aria-describedby="tip-text">
+  <div class="spot" id="spot"></div>
+  <div class="tip-card" id="tip-card">
+    <small id="tip-place"></small>
+    <h2 id="tip-title"></h2>
+    <p id="tip-text"></p>
+    <div><button type="button" id="tip-skip">Skip</button><button type="button" id="tip-next">Next</button></div>
+  </div>
+</dialog>
 <p class="toast" id="toast" role="status" hidden></p>
 <div class="drop" aria-hidden="true">Drop to edit this photo</div>
 <script type="module" src="app.js"></script>

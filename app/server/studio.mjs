@@ -94,6 +94,8 @@ export function subscribe(listener) {
 
 export function updateSettings(patch) {
   if (['system', 'light', 'dark'].includes(patch.theme)) settings.theme = patch.theme
+  // The first-time tips show until they are finished or skipped.
+  if (typeof patch.tipsSeen === 'boolean') settings.tipsSeen = patch.tipsSeen
   if (typeof patch.modelId === 'string' && findModel(patch.modelId)) { settings.modelId = patch.modelId; settings.chosenOn = here(); resting = false }
   // On a full drive the choice still counts until the app closes.
   try { writeJson(settingsFile, settings) } catch (error) { console.error(driveProblem(error) || error) }

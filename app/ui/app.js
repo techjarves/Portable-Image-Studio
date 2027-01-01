@@ -525,6 +525,62 @@ function drawModels() {
   }
 }
 
+// ── Tips ──
+
+// Each tip lights up one part of the screen. A part that is not on the screen right now is left out.
+const allTips = () => [
+  ['#form', 'Write your picture here', model().installed ? 'Describe what you want to see, then press Make it.' : 'Describe what you want to see. Download a model first, and it is made on this computer.'],
+  [newCard.querySelector('.ask').hidden ? '#add-photo' : '.ask', 'Start from a photo', 'Add your own photo and say what to change.'],
+  ['#see-all', 'Find every picture', 'The Library keeps all you have made.'],
+  ['#more', 'Make it yours', 'Settings has the theme, the pictures folder and how many to make.'],
+  ['#loaded', 'Change the model', model().installed ? 'See which ones suit your computer.' : 'Start here. The one that suits your computer is marked Recommended.'],
+]
+const tour = $('tour')
+let tips = [], tipAt = 0
+const onScreen = selector => { const node = document.querySelector(selector); return !!node?.getClientRects().length && getComputedStyle(node).visibility !== 'hidden' }
+function startTips() {
+  if (tour.open || $('sure').open) return
+  centreCard = null; drawDeck()
+  tips = allTips().filter(([selector]) => onScreen(selector))
+  if (!tips.length) return
+  tipAt = 0
+  tour.classList.add('fresh')
+  tour.showModal()
+  showTip()
+  followTip()
+  requestAnimationFrame(() => requestAnimationFrame(() => tour.classList.remove('fresh')))
+}
+function showTip() {
+  const [, title, text] = tips[tipAt], last = tipAt === tips.length - 1
+  $('tip-place').textContent = `${tipAt + 1} of ${tips.length}`; $('tip-title').textContent = title; $('tip-text').textContent = text
+  $('tip-next').textContent = !last ? 'Next' : !model().installed ? 'Choose a model' : 'Done'
+  $('tip-skip').hidden = last
+  document.querySelector(tips[tipAt][0]).scrollIntoView({ block: 'nearest' })
+  placeTip()
+  $('tip-next').focus()
+}
+function placeTip() {
+  const node = document.querySelector(tips[tipAt][0]), box = node.getBoundingClientRect(), card = $('tip-card'), edge = 6, gap = 22, side = 16
+  const radius = parseFloat(getComputedStyle(node).borderTopLeftRadius) || 14
+  Object.assign($('spot').style, { left: `${box.left - edge}px`, top: `${box.top - edge}px`, width: `${box.width + edge * 2}px`, height: `${box.height + edge * 2}px`, borderRadius: `${Math.min(radius, box.height / 2) + edge}px` })
+  const middle = box.left + box.width / 2, left = Math.max(side, Math.min(innerWidth - side - card.offsetWidth, middle - card.offsetWidth / 2))
+  const below = innerHeight - box.bottom > card.offsetHeight + gap + side, above = box.top > card.offsetHeight + gap + side
+  card.dataset.at = below ? 'below' : above ? 'above' : 'over'
+  card.style.left = `${left}px`
+  card.style.top = `${below ? box.bottom + gap : above ? box.top - gap - card.offsetHeight : Math.max(side, innerHeight - side - card.offsetHeight)}px`
+  card.style.setProperty('--tip', `${Math.max(28, Math.min(card.offsetWidth - 28, middle - left))}px`)
+}
+// The top bar moves when a model finishes loading, so the light follows its part of the screen.
+let tipSpot = ''
+function followTip() {
+  if (!tour.open) return
+  if (!onScreen(tips[tipAt][0])) return nextTip(), followTip()
+  const { left, top, width, height } = document.querySelector(tips[tipAt][0]).getBoundingClientRect(), now = [left, top, width, height].join()
+  if (now !== tipSpot) { tipSpot = now; placeTip() }
+  requestAnimationFrame(followTip)
+}
+const nextTip = () => { if (++tipAt < tips.length) return showTip(); const choose = !model().installed; tour.close(); if (choose) setPage('models') }
+
 let toastTimer = 0
 function showToast(ms, ...content) {
   clearTimeout(toastTimer)
@@ -737,6 +793,10 @@ $('unload').onclick = askUnload
 $('sure').onclose = guard(async () => { if ($('sure').returnValue === 'yes') await agreed() })
 $('sure').onclick = event => { if (event.target === $('sure')) $('sure').close('') }
 $('more').onclick = () => setPage('settings')
+$('tip-next').onclick = nextTip
+$('tip-skip').onclick = () => tour.close()
+// Finished, skipped or closed with Esc: they do not come back.
+tour.onclose = () => { post('settings', { tipsSeen: true }).catch(() => {}) }
 for (const button of document.querySelectorAll('.layouts button')) button.onclick = () => setLayout(button.dataset.layout)
 setLayout(localStorage.getItem('layout') === 'list' ? 'list' : 'cards')
 $('back').onclick = $('leave').onclick = goBack
@@ -842,6 +902,11 @@ $('find').addEventListener('keydown', event => {
 })
 
 addEventListener('keydown', event => {
+  if (tour.open) {
+    if (event.key === 'ArrowRight') nextTip()
+    if (event.key === 'ArrowLeft' && tipAt) { tipAt--; showTip() }
+    return
+  }
   if ($('sure').open) return
   if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && body.dataset.page === 'words' && body.dataset.view === 'write' && !state?.job) { event.preventDefault(); submit() }
   if (event.key === 'Escape' && picked.size) return $('picked-none').click()
@@ -922,4 +987,6 @@ fit(); drawNew(); drawRail()
 connect()
 focusPrompt()
 if (shown) await openImage(shown, false)
+while (!state) await new Promise(resolve => setTimeout(resolve, 50))
+if (!state.settings.tipsSeen && screenNow() === 'words' && !state.job) startTips()
 for (const image of images.slice(0, 200)) if (!image.thumb) await makeThumb(image).catch(() => {})

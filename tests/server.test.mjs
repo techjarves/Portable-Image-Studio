@@ -188,6 +188,14 @@ test('the server answers only its own page', async () => {
   } finally { child.kill() }
 })
 
+test('the first-time tips stay away once they are seen', async () => {
+  const studio = await load('studio.mjs')
+  studio.updateSettings({ tipsSeen: true })
+  studio.updateSettings({ theme: 'dark' })
+  assert.equal(studio.snapshot().settings.tipsSeen, true)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'data', 'settings.json'))).tipsSeen, true)
+})
+
 test('model loading is reported as one rising share of all its parts', async () => {
   const { loadMeter } = await load('engine.mjs')
   const seen = []
