@@ -450,7 +450,7 @@ function drawPower() {
   button.textContent = part !== null ? `Loading ${percent(part)}` : ready ? 'Unload model' : 'Load model'
   button.className = ready || part !== null ? 'line' : 'go'
   button.disabled = part !== null || !!job || offline
-  $('memory').textContent = part !== null ? 'Loading into memory' : !ready ? 'Not loaded, so it takes no memory' : !memory ? 'Loaded' : `Loaded. Takes ${size(memory.used)} GB${memory.total ? ` of ${Math.round(memory.total / 1024 ** 3)} GB` : ' of'} ${memory.card ? 'graphics memory' : 'memory'}`
+  $('memory').textContent = part !== null ? 'Loading into memory' : !ready ? 'Not loaded, so it takes no memory' : !memory ? 'Loaded' : memory.split ? `Loaded. Takes ${size(memory.used)} GB, split between the graphics card and normal memory` : `Loaded. Takes ${size(memory.used)} GB${memory.total ? ` of ${Math.round(memory.total / 1024 ** 3)} GB` : ' of'} ${memory.card ? 'graphics memory' : 'memory'}`
 }
 let agreed = null
 function ask(title, text, no, yes, run) {
@@ -459,9 +459,9 @@ function ask(title, text, no, yes, run) {
 }
 const loadedModel = () => state.models.find(item => item.id === state.loaded)
 const askUnload = () => ask(`Unload ${(loadedModel() || model()).name}?`, 'This frees the memory it uses. Your next picture will load it again first.', 'Keep it', 'Unload', () => post('unload'))
-// The app keeps one model in memory, so choosing another one unloads the first.
+// The app keeps one model in memory, so choosing another one unloads the first. Its card stays open and shows the loading.
 function useModel(item) {
-  const old = loadedModel(), change = async () => { await post('settings', { modelId: item.id }); setPage('words') }
+  const old = loadedModel(), change = async () => { viewed = item.id; await post('settings', { modelId: item.id }) }
   if (!old || old.id === item.id) return change()
   ask(`Switch to ${item.name}?`, state.job ? `The picture being made is finished first. Your next one unloads ${old.name} and loads ${item.name}.` : `This unloads ${old.name} and loads ${item.name}. It takes a few seconds.`, 'Not now', 'Switch', change)
 }
@@ -493,10 +493,10 @@ function modelCard(item) {
   return make('article', { className: 'model panel', id: 'model-card' }, make('div', { className: 'face' }, logo(item), ...(item.fit ? [make('span', { className: `tip ${item.fit.level}`, textContent: FITS[item.fit.level] })] : [])), make('h3', { textContent: item.name }), make('p', { className: 'gist', textContent: item.summary }), facts(item), make('div', { className: 'foot' }, words, action))
 }
 function drawModels() {
-  const { download, models, loaded } = state
+  const { download, models, loaded, loading } = state
   // The list opens on a running download, or else on the recommended model, until another one is tapped.
   const shown = [viewed, models.find(item => item.fit?.level === 'best')?.id, state.settings.modelId].map(id => models.find(item => item.id === id)).find(Boolean) || models[0]
-  const key = JSON.stringify([models, state.settings.modelId, download?.modelId, download?.phase, !!download, loaded, shown?.id])
+  const key = JSON.stringify([models, state.settings.modelId, download?.modelId, download?.phase, !!download, loaded, loading?.modelId, shown?.id])
   if (key !== modelsKey) {
     modelsKey = key
     const focus = document.activeElement?.dataset?.focus
@@ -504,7 +504,7 @@ function drawModels() {
     $('models').replaceChildren(...models.flatMap(item => {
       const open = item === shown, getting = download?.modelId === item.id
       const row = make('button', { type: 'button', className: 'entry', onclick: () => { viewed = item.id; drawModels() } }, logo(item),
-        make('span', { className: 'who' }, make('b', { textContent: item.name }), make('small', { id: getting ? 'got-part' : '', textContent: getting ? 'Downloading' : loaded === item.id ? 'Loaded now' : !item.installed && item.have ? 'Download paused' : item.fit ? FITS[item.fit.level] : 'Your own file' })),
+        make('span', { className: 'who' }, make('b', { textContent: item.name }), make('small', { id: getting ? 'got-part' : '', textContent: getting ? 'Downloading' : loading?.modelId === item.id ? 'Loading' : loaded === item.id ? 'Loaded now' : !item.installed && item.have ? 'Download paused' : item.fit ? FITS[item.fit.level] : 'Your own file' })),
         make('span', { className: 'size', textContent: item.size ? gigabytes(item.size) : '' }))
       row.dataset.focus = `pick ${item.id}`
       row.setAttribute('aria-expanded', open)

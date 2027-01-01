@@ -165,6 +165,7 @@ Flat. Cards differ from the page by color and a 1px line (`0 0 0 1px var(--field
 - **Choice:** pills in one track, with the chosen one in ink.
 - **Picture card:** the picture fills the card, with its words at the bottom over a dark fade. Cards beside the middle one are 80% of its size and dimmed.
 - **Model button:** logo, name and an unload button in one pill at the top right of the home screen. A ring fills around the logo while the model loads. Unloading asks first.
+- **Model card:** choosing, loading and unloading a model all happen on its card, which stays open. The button shows the loading percentage. Only the back button leaves the screen.
 - **Back button:** a round arrow at the top left of every screen except home. It returns to the screen before.
 - **Tips:** on the first visit, the screen goes dark except for one part, with a small card beside it. **Skip** ends them for good.
 - **Keyboard:** every control can be reached with Tab and shows a ring: 3px orange, or an ink line on cards and text boxes.

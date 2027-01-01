@@ -119,8 +119,8 @@ async function launch(id, model, args, signal, onLoad = () => {}) {
   const used = modelMemory(told), { kind, card, memory: shared } = await specs, total = kind === 'card' ? card : shared
   // It may have been stopped while the total was being looked up.
   if (child !== proc) throw Object.assign(new Error('Cancelled'), { cancelled: true })
-  // A model larger than the card is only partly on it, so "of" would be wrong. In low-memory mode the parts come and go.
-  memory = used && !args.includes('disk') ? { used, total: total >= used ? total : null, card: kind === 'card' } : null
+  // A model larger than the card is split between it and normal memory. In low-memory mode the parts come and go.
+  memory = used && !args.includes('disk') ? { used, total: total >= used ? total : null, card: kind === 'card', split: kind === 'card' && total > 0 && used > total } : null
   loadedId = model.id
   extraArgs = args.join(' ')
   activeEngine = id
