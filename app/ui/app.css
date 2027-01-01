@@ -121,7 +121,7 @@ body:not([data-page="words"]) .toast { background: var(--raised); bottom: 40px }
 :is([data-page="models"], [data-page="settings"]) { .top { padding: 24px 32px 0 } .titles b { font-size: 26px; font-weight: 600; line-height: 1.2 } }
 [data-page="models"] [data-name="models"], [data-page="settings"] [data-name="settings"] { flex: 1; display: flex; flex-direction: column; padding: 24px 32px 32px }
 .panel { padding: 28px; border-radius: 32px; background: var(--panel); box-shadow: 0 0 0 1px var(--field); min-width: 0 } .panel h3 { font-size: 22px; font-weight: 600; line-height: 1.25 }
-.settings { width: 100%; max-width: 1120px; margin: auto; display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px }
+.settings { width: 100%; max-width: 1120px; margin: 0 auto auto; display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px }
 .settings .panel > h3 { margin-bottom: 20px } .new-ones { grid-row: span 2; display: flex; flex-direction: column } .settings .panel.new-ones > h3 { margin-bottom: 8px }
 /* One setting: its name and a few words on the left, the choice on the right. */
 .pref { flex: 1; min-height: 82px; display: flex; align-items: center; justify-content: space-between; gap: 16px } .pref + .pref { border-top: 1px solid var(--field) } .pref :is(b, small) { display: block }
@@ -146,7 +146,7 @@ body:not([data-page="words"]) .toast { background: var(--raised); bottom: 40px }
   .settings .choice label { padding: 7px 13px }
 }
 /* All pictures: the home screen's cards in a grid, with the search box where the typing box is. */
-.titles { margin-right: auto } .titles small { display: none } [data-page="all"] .titles :is(b, small) { display: block } [data-page="all"] .titles b { font-size: 24px; font-weight: 600; line-height: 1.25 } .titles small { margin-top: 3px; font-size: 15px; color: var(--soft); font-variant-numeric: tabular-nums }
+.titles { margin-right: auto } .titles small { display: none } [data-page="all"] .titles :is(b, small) { display: block } [data-page="all"] .titles b { font-size: 26px; font-weight: 600; line-height: 1.2 } .titles small { margin-top: 3px; font-size: 15px; color: var(--soft); font-variant-numeric: tabular-nums }
 [data-page="all"] .top { padding: 24px 32px 22px } .page[data-name="all"] { padding: 6px 32px 120px }
 .all { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 20px } .all > p { grid-column: 1 / -1; color: var(--soft) }
 .tile { position: relative; aspect-ratio: .76; border-radius: 32px; overflow: hidden; background: var(--field); isolation: isolate }
@@ -219,9 +219,12 @@ body:not([data-page="words"]) .toast { background: var(--raised); bottom: 40px }
 }
 @media (max-width: 900px) { .nav h1 { gap: 0 } .nav h1 span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } }
 @media (max-width: 700px) { .nav { flex-wrap: wrap; row-gap: 6px } .nav::before { content: ""; order: 1; flex: 0 0 100% } .nav > button { order: 2 } }
-@media (max-width: 640px) { [data-page="all"] .top { padding: 18px 16px 16px; gap: 10px } .page[data-name="all"] { padding: 6px 16px 110px } [data-page="all"] .titles b { font-size: 21px } .all { grid-template-columns: 1fr 1fr; gap: 12px } .tile { border-radius: 24px } .tag { padding: 50px 14px 14px } .tag b { font-size: 14px } .nav { row-gap: 4px } }
+@media (max-width: 640px) { [data-page="all"] .top { padding: 18px 16px 16px; gap: 10px } .page[data-name="all"] { padding: 6px 16px 110px } [data-page="all"] .titles { margin-left: 8px } .all { grid-template-columns: 1fr 1fr; gap: 12px } .tile { border-radius: 24px } .tag { padding: 50px 14px 14px } .tag b { font-size: 14px } .nav { row-gap: 4px } }
 @media (max-width: 520px) { [data-layout="list"] { .heads span:last-child { display: none } .tag { flex-wrap: wrap; align-content: center; padding-right: 4px } .tag b { flex: 0 0 100%; padding: 0 } .tag time { width: auto; font-size: 14px } } #picked-all span { display: none } #picked-all span + span { display: inline } .picked { width: calc(100% - 24px); padding-left: 18px; gap: 6px } .picked b { margin-right: auto; font-size: 15px } .picked button:not(.shut) { padding: 8px 11px; font-size: 14px } .picked .shut { width: 34px; height: 34px } body { font-size: 16px } .choice label { padding: 7px 11px } .nav { gap: 20px; padding: 16px 20px 14px } .slot span { display: none } .card, .card:focus-visible { border-radius: 28px } .new strong { font-size: 22px } .box { margin: 20px auto 16px; border-radius: 26px; padding: 16px 16px 14px 20px } .chip { padding: 0 14px } #go { margin-left: auto; padding: 0 20px } .status { order: -1; flex: 0 0 100%; padding: 0; text-align: left } .status:empty { display: none } .said span { font-size: 18px } .acts { width: 100%; gap: 6px } .acts :is(button, a) { flex: 1 0 auto; padding: 0 12px; font-size: 15px } }
 @media (max-height: 620px) { .nav { padding-bottom: 16px } .box { margin: 14px auto } .new svg, .new:not(.busy) small { display: none } .percent { font-size: 48px } .toast { bottom: 100px } }
+/* A very short window, such as a phone on its side or a large zoom: the top bar stays on one line, and the small cards show only pictures. */
+@media (max-height: 480px) { .nav { padding: 12px 20px 10px } .card p, .new :is(strong, small, .ask) { display: none } .new div { padding: 0 } .new:not(.busy) svg { display: block; width: 40px; height: 40px; padding: 10px; margin: 0 } .percent { font-size: 26px; margin: 0 } .box { margin: 12px auto 10px; padding: 12px 16px 12px 20px } .tools { margin-top: 8px } .card, .card:focus-visible { border-radius: 20px } }
+@media (max-height: 480px) and (min-width: 560px) { .nav { flex-wrap: nowrap } .nav::before { display: none } .nav > button { order: 0 } }
 /* Tips: the screen goes dark except for the part the tip is about. */
 .tour { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: var(--ink) } .tour::backdrop { background: none }
 .spot { position: absolute; box-shadow: 0 0 0 2px #fff, 0 0 0 200vmax #08070cd1; transition: left .35s var(--ease), top .35s var(--ease), width .35s var(--ease), height .35s var(--ease), border-radius .35s }

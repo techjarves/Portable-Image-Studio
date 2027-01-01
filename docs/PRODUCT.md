@@ -23,14 +23,14 @@ Runs in the user's browser from a local server. An image takes from seconds to o
 
 ## Capabilities and Constraints
 - Create from text; edit from one or more source photos; live preview, progress and cancel.
-- Qwen Image 2.1 is the default model. Its license is non-commercial and the app says so before download.
+- Four models. The app recommends one that suits the computer and labels the others. The license of Qwen Image 2.1 is non-commercial, and the app says so before download.
 - Past pictures keep their prompt and settings and can be reused.
 - Must work offline after setup, so fonts and icons ship with the app.
-- Screen confirmed by the user: the prompt is cut out of a coloured sheet in giant letters with the picture behind it; the sheet lifts to show the finished picture. Earlier layouts with a side panel and filmstrip were rejected as ordinary.
+- The chosen look is simple and sober: rounded picture cards, plain colours and one orange action. See [DESIGN.md](DESIGN.md).
 - Light and dark modes are both required; follow the system by default, with a switch in the app.
 
 ## Brand Commitments
-Name: Portable Image Studio. A Tech Jarves project. The user rejected the look of its predecessor (Portable Local Studio): a centred chat-style prompt box with a greeting headline, rows of pill buttons and card grids. They want a unique, striking design.
+Name: Portable Image Studio. A Tech Jarves project. It should not look like its predecessor, Portable Local Studio, with its chat-style greeting and crowded buttons.
 
 ## Evidence on Hand
 Speeds measured on an Apple M5 Pro. No Windows or Linux speeds yet; do not state any.
