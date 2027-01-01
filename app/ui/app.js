@@ -481,23 +481,23 @@ function drawModels() {
     const focus = document.activeElement?.dataset?.focus
     $('models').replaceChildren(...state.models.map(item => {
       const using = item.id === state.settings.modelId
-      const action = make('div', { className: 'do' })
+      const action = make('div', { className: 'do' }), words = make('div', { className: 'words' }, make('p', { className: 'rule' }, licence(item)), ...(item.fit?.note ? [make('p', { className: 'rule', textContent: item.fit.note })] : []))
       const button = (label, run, style = 'line') => { const node = make('button', { type: 'button', className: style, textContent: label, onclick: guard(run) }); node.dataset.focus = `${item.id}`; action.append(node) }
       if (download?.modelId === item.id) {
         button('Pause download', () => post('download/cancel'))
         action.append(make('progress', { id: 'bar', max: 1 }), make('div', { className: 'pace' }, make('b', { id: 'done' }), make('span', { id: 'speed' })), make('small', { id: 'amount' }))
       } else if (!item.installed) {
         // A paused download says how far it got and goes on from there.
-        if (item.have) action.append(make('small', { className: 'got', textContent: `Paused at ${percent(item.have / item.toDownload)}, ${amount(item.have)} of ${gigabytes(item.toDownload)}` }))
+        if (item.have) words.append(make('small', { className: 'got', textContent: `Paused at ${percent(item.have / item.toDownload)}, ${amount(item.have)} of ${gigabytes(item.toDownload)}` }))
         button(getLabel(item, 'Download now'), async () => { await post('settings', { modelId: item.id }); await post('download', { modelId: item.id }) }, using ? 'go' : 'line')
       }
       else if (using) {
-        action.append(make('small', { id: 'memory' }))
+        words.append(make('small', { id: 'memory' }))
         button('', () => state.loaded === item.id ? askUnload() : post('settings', { modelId: item.id }))
         action.lastChild.id = 'power'
       }
       else button('Use this', () => useModel(item))
-      return make('article', { className: 'model panel' }, make('div', { className: 'face' }, logo(item), ...(item.fit ? [make('span', { className: `tip ${item.fit.level}`, textContent: FITS[item.fit.level] })] : [])), make('h3', { textContent: item.name }), make('p', { className: 'gist', textContent: item.summary }), facts(item), make('p', { className: 'rule' }, licence(item)), ...(item.fit?.note ? [make('p', { className: 'rule', textContent: item.fit.note })] : []), action)
+      return make('article', { className: 'model panel' }, make('div', { className: 'face' }, logo(item), make('h3', { textContent: item.name }), ...(item.fit ? [make('span', { className: `tip ${item.fit.level}`, textContent: FITS[item.fit.level] })] : [])), make('p', { className: 'gist', textContent: item.summary }), facts(item), make('div', { className: 'foot' }, words, action))
     }))
     if (focus) [...document.querySelectorAll('[data-focus]')].find(node => node.dataset.focus === focus)?.focus()
   }
