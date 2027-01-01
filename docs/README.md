@@ -54,7 +54,7 @@ The first picture after starting takes longer: 152 seconds with Qwen and 63 with
 - **Qwen Image 2.1** uses the Qwen Research License, which does not allow commercial use. The files are a community version ([chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized](https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized)) with reduced content filtering. You are responsible for what you make with it.
 - Qwen also has a **Fine** quality with 8 steps instead of 4. It took 58 seconds in an earlier test on the same Mac.
 - FLUX.2 klein 4B and Z-Image share one 2.5 GB file, so the second of the two is a smaller download.
-- You can put your own `.safetensors`, `.gguf` or `.ckpt` model in `models/custom`.
+- You can add your own all-in-one Stable Diffusion 1.5 model: put its `.safetensors`, `.gguf` or `.ckpt` file in `models/custom`, for example `models/custom/dreamshaper_8.safetensors`. LoRA files and models split into several files do not work there.
 
 </details>
 
