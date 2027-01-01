@@ -69,13 +69,14 @@ One 1024 x 1024 picture with the model already loaded:
 
 | Computer | Model and quality | Time |
 |---|---|---|
-| Apple M5 Pro, 24 GB | Qwen Image 2.1, Fast (4 steps) | 30 s |
+| Apple M5 Pro, 24 GB | Qwen Image 2.1, Fast (4 steps) | 33 s |
 | Apple M5 Pro, 24 GB | Qwen Image 2.1, Fine (8 steps) | 58 s |
-| Apple M5 Pro, 24 GB | Qwen Image 2.1, photo edit, Fast | 51 s |
-| Apple M5 Pro, 24 GB | FLUX.2 klein 4B (4 steps) | 14 s |
-| Apple M5 Pro, 24 GB | FLUX.2 klein 4B, photo edit | 31 s |
-| Apple M5 Pro, 24 GB | FLUX.2 klein Small (4 steps) | 14 s |
-| Apple M5 Pro, 24 GB | Z-Image Turbo (8 steps) | 41 s |
+| Apple M5 Pro, 24 GB | Qwen Image 2.1, photo edit, Fast | 53 s |
+| Apple M5 Pro, 24 GB | FLUX.2 klein 4B (4 steps) | 16 s |
+| Apple M5 Pro, 24 GB | FLUX.2 klein 4B, photo edit | 35 s |
+| Apple M5 Pro, 24 GB | FLUX.2 klein Small (4 steps) | 15 s |
+| Apple M5 Pro, 24 GB | FLUX.2 klein Small, photo edit | 31 s |
+| Apple M5 Pro, 24 GB | Z-Image Turbo (8 steps) | 42 s |
 
 The model starts loading when the app opens, about 10 seconds on that Mac, and the app shows how far it is. A picture asked for sooner waits for it. The model's name is at the top of the home screen: click it to choose another model. The button beside it unloads the model to free memory, and the next picture loads it again. The Models screen has the same button, and shows how much memory the loaded model takes. Making a picture needs some more on top of that.
 
