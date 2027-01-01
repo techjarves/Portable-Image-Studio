@@ -94,7 +94,7 @@ Keep the terminal window open while you use the app. Close it to stop.
 
 ## Which model fits my computer?
 
-The app works this out for you. Before your first download, the **Models** screen shows only the recommended model, with its size, memory and license. After that it lists all of them, and the best one for your computer is marked **Recommended**.
+The app works this out for you. The **Models** screen marks one model as **Recommended**, and shows the size, memory and license of each before you download.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="images/models-dark.webp"><img src="images/models-light.webp" alt="The Models screen with four models and facts about Qwen Image 2.1"></picture>
 
@@ -109,7 +109,7 @@ The app works this out for you. Before your first download, the **Models** scree
 | Graphics built into a PC's processor, 16 GB | FLUX.2 klein 4B |
 | Processor only, 16 GB (very slow) | FLUX.2 klein 4B |
 
-You can use the others too, once the first model is downloaded. A note on the model says when it is slow on your computer or needs more memory than it has. Where memory is short, the app loads the model in parts for each picture, so a slow USB drive makes it slower still. The limits come from memory measured on a Mac and have not been tested on every kind of computer. If a card's memory cannot be read, no model is recommended.
+You can use the others too. A note on the model says when it is slow on your computer or needs more memory than it has. Where memory is short, the app loads the model in parts for each picture, so a slow USB drive makes it slower still. The limits come from memory measured on a Mac and have not been tested on every kind of computer. If a card's memory cannot be read, no model is recommended.
 
 The model starts loading when the app opens. Click its name at the top of the home screen to choose another one. The button beside it unloads the model to free memory.
 
