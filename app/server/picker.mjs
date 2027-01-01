@@ -27,7 +27,7 @@ const ways = (kind, start) => ({
   mac: [['osascript', ['-e', MAC(kind === 'file' ? 'choose file' : 'choose folder'), TITLES[kind], start]]],
   windows: [['powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(WINDOWS(WINDOW[kind]), 'utf16le').toString('base64')]]],
   linux: [
-    ['zenity', ['--file-selection', ...(kind === 'folder' ? ['--directory'] : [`--file-filter=${TYPES.map(type => `*.${type}`).join(' ')}`]), `--title=${TITLES[kind]}`, `--filename=${start}/`]],
+    ['zenity', ['--file-selection', ...(kind === 'folder' ? ['--directory'] : [`--file-filter=Model files | ${TYPES.map(type => `*.${type}`).join(' ')}`]), `--title=${TITLES[kind]}`, `--filename=${start}/`]],
     ['kdialog', ['--title', TITLES[kind], ...(kind === 'folder' ? ['--getexistingdirectory', start] : ['--getopenfilename', start, TYPES.map(type => `*.${type}`).join(' ')])]],
   ],
 }[OS])
