@@ -4,7 +4,7 @@
       "id": "qwen-image-2.1",
       "name": "Qwen Image 2.1",
       "memory": { "run": 12, "most": 15, "low": 7.5 },
-      "summary": "Best for realistic pictures, readable lettering and photo edits.",
+      "summary": "Uncensored version. Best for realistic pictures, readable lettering and photo edits.",
       "license": "Qwen Research License",
       "commercial": false,
       "licenseUrl": "https://huggingface.co/Qwen/Qwen-Image-2.1",
